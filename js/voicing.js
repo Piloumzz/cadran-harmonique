@@ -1,0 +1,165 @@
+// Voicings, conduite des voix, doigtés et motifs rythmiques.
+import { mod12 } from './theory.js';
+
+export const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+const isBk = m => [1, 3, 6, 8, 10].includes(mod12(m));
+
+// Toutes les positions serrées (chaque renversement) d'un ensemble de classes de hauteur, note basse dans [lo, hi].
+export function stacks(pcs, lo, hi) {
+  const u = [...new Set(pcs)], out = [];
+  for (let i = 0; i < u.length; i++) {
+    const o = [...u.slice(i), ...u.slice(0, i)];
+    for (let s = lo; s <= hi; s++) {
+      if (mod12(s) !== o[0]) continue;
+      const v = [s];
+      for (let j = 1; j < o.length; j++) { let n = v[j - 1] + 1; while (mod12(n) !== o[j]) n++; v.push(n); }
+      out.push(v);
+    }
+  }
+  return out;
+}
+export function cost(p, v, cen) {
+  if (!p) return Math.abs(mean(v) - cen);
+  let c = 0;
+  for (const x of v) c += Math.min(...p.map(y => Math.abs(x - y)));
+  for (const y of p) c += Math.min(...v.map(x => Math.abs(x - y)));
+  return c + 0.3 * Math.abs(mean(v) - cen);
+}
+export function best(prev, pcs, lo, hi, cen, flt) {
+  let c = stacks(pcs, lo, hi);
+  if (flt) { const f = c.filter(flt); if (f.length) c = f; }
+  return c.reduce((b, v) => { const k = cost(prev, v, cen); return k < b[0] ? [k, v] : b; }, [1e9, null])[1];
+}
+export function bassOf(prev, pc) {
+  const ref = prev ?? 41; let b = null;
+  for (let m = 34; m <= 50; m++) if (mod12(m) === pc && (b === null || Math.abs(m - ref) < Math.abs(b - ref))) b = m;
+  return b;
+}
+
+// o = { voicing, lh, inv }
+export function voiceChord(c, prev, o) {
+  const st = o.lh === 'stride', lo = st ? 60 : 55, hi = lo + 12, cen = lo + 10;
+  const set = o.voicing === 'shell' ? c.sh : (o.voicing === 'rootless' && c.rlp) ? c.rlp : c.close;
+  const inv = o.inv !== undefined && o.inv !== 'auto' && (o.voicing === 'close' || o.voicing === 'open') ? +o.inv : null;
+  const flt = inv === null ? null : v => mod12(v[0]) === c.close[Math.min(inv, c.close.length - 1)];
+  const core = best(prev ? prev.core : null, set, lo, hi, cen, flt);
+  const rh = core.slice(); let drop = [];
+  if (o.voicing === 'open' && rh.length >= 3) { const k = rh.length - 2; drop = [rh[k] - 12]; rh.splice(k, 1); }
+  const b = bassOf(prev ? prev.bass : null, c.root);
+  let mid = [];
+  if (st) {
+    const j3 = c.tl.indexOf(2) >= 0 ? c.tl.indexOf(2) : 1, j7 = c.tl.indexOf(6) >= 0 ? c.tl.indexOf(6) : 2;
+    mid = best(prev && prev.mid.length ? prev.mid : null, [c.tones[j3], c.tones[j7]], 47, 58, 53);
+  }
+  const f5 = b + 7, oc = b + 12, top = rh[0], o2 = oc < top - 1 ? oc : b;
+  const show = o.lh === 'oct' ? (oc < top - 1 ? [b, oc] : [b])
+    : (o.lh === 'fifth' || o.lh === 'alt') ? [b, f5]
+    : o.lh === 'arp' ? (oc < top - 1 ? [b, f5, oc] : [b, f5])
+    : [b, ...mid];
+  drop = drop.filter(m => m > b);
+  const lh = [...new Set([...show, ...drop])].filter(m => !rh.includes(m)).sort((x, y) => x - y);
+  return { ...c, core, rh, bass: b, mid, o2, show, drop, lh, rhf: [], lhf: [] };
+}
+
+// Doigtés : coût statique de chaque combinaison, puis Viterbi sur l'enchaînement.
+const SPAN = [[], [0, 0, 4, 7, 9, 12], [0, 0, 0, 3, 5, 8], [0, 0, 0, 0, 3, 5], [0, 0, 0, 0, 0, 3]];
+const OFF = [0, 0, 2, 4, 5, 7];
+const COMB = {};
+function combos(n) {
+  if (COMB[n]) return COMB[n];
+  const out = [], rec = (s, a) => { if (a.length === n) { out.push(a); return; } for (let f = s; f <= 5; f++) rec(f + 1, [...a, f]); };
+  rec(1, []);
+  return (COMB[n] = out);
+}
+export function handCost(notes, fs, lh) {
+  let c = 0; const n = notes.length;
+  for (let i = 0; i < n - 1; i++) {
+    const d = notes[i + 1] - notes[i], a = Math.min(fs[i], fs[i + 1]), b = Math.max(fs[i], fs[i + 1]);
+    const over = d - SPAN[a][b], gap = b - a - 1;
+    if (over > 0) c += over * 2.5;
+    if (d < gap) c += (gap - d) * 0.8;
+  }
+  notes.forEach((m, i) => { if (fs[i] === 1 && isBk(m)) c += 1.5; if (fs[i] === 5 && isBk(m)) c += 0.5; });
+  if (n >= 2) {
+    const span = notes[n - 1] - notes[0], outer = lh ? fs[0] : fs[n - 1], inner = lh ? fs[n - 1] : fs[0];
+    if (inner !== 1) c += 0.8;
+    if (n >= 3 && span >= 7 && outer !== 5) c += 0.6;
+    if (n === 2 && span >= 5 && outer !== 5) c += 0.5;
+  }
+  return c;
+}
+const anchor = (notes, fs, lh) => mean(notes.map((m, i) => lh ? m + OFF[fs[i]] : m - OFF[fs[i]]));
+function transCost(pn, pf, notes, fs, lh) {
+  let c = 0;
+  notes.forEach((m, i) => { const j = pn.indexOf(m); if (j >= 0 && pf[j] !== fs[i]) c += 1.2; });
+  return c + 0.12 * Math.abs(anchor(notes, fs, lh) - anchor(pn, pf, lh));
+}
+// list : tableaux de notes ascendantes ; lh : main gauche (doigts décroissants)
+export function fingerSeq(list, lh) {
+  if (!list.length) return [];
+  const opts = list.map(ns => {
+    const n = Math.min(ns.length, 5);
+    if (!n) return [{ f: [], c: 0 }];
+    let cs = combos(n);
+    if (lh) cs = cs.map(f => [...f].reverse());
+    return cs.map(f => ({ f, c: handCost(ns, f, lh) }));
+  });
+  let dp = opts[0].map(o => ({ c: o.c, back: -1 }));
+  const backs = [dp];
+  for (let i = 1; i < list.length; i++) {
+    dp = opts[i].map(o => {
+      let bi = 0, bc = Infinity;
+      opts[i - 1].forEach((po, j) => { const c = dp[j].c + (po.f.length && o.f.length ? transCost(list[i - 1], po.f, list[i], o.f, lh) : 0); if (c < bc) { bc = c; bi = j; } });
+      return { c: bc + o.c, back: bi };
+    });
+    backs.push(dp);
+  }
+  let k = dp.reduce((b, x, i) => x.c < dp[b].c ? i : b, 0);
+  const res = [];
+  for (let i = list.length - 1; i >= 0; i--) { res[i] = opts[i][k].f; k = backs[i][k].back; }
+  return res;
+}
+export function strideFingers(x) {
+  const mid = x.lh.filter(m => m !== x.bass);
+  return x.lh.map(m => m === x.bass ? 5 : mid.length === 2 ? (m === mid[0] ? (mid[1] - mid[0] > 4 ? 3 : 2) : 1) : 1);
+}
+
+// Motifs : [pas de départ (en croches), notes, durée en croches]
+export function lhHits(it, steps, o) {
+  const b = it.bass, f5 = b + 7, h = [], nr = m => !it.rh.includes(m);
+  if (o.lh === 'oct' || o.lh === 'fifth') { h.push([0, it.lh, steps]); return h; }
+  if (it.drop.length) h.push([0, it.drop, steps]);
+  const unit = o.eighths ? 1 : 2;
+  for (let s = 0, i = 0; s < steps; s += unit, i++) {
+    const n = o.lh === 'alt' ? [i % 2 ? f5 : b] : o.lh === 'arp' ? [[b, f5, it.o2, f5][i % 4]] : (i % 2 ? it.mid : [b]);
+    h.push([s, n.filter(nr), unit]);
+  }
+  return h;
+}
+export function rhHits(it, steps, o) {
+  if (o.rhr === 'charl') {
+    const h = [];
+    for (let s = 0; s < steps; s += 8) { h.push([s, it.rh, Math.min(3, steps - s)]); if (s + 3 < steps) h.push([s + 3, it.rh, Math.min(5, steps - s - 3)]); }
+    return h;
+  }
+  if (o.rhr === 'pump') {
+    const h = [];
+    for (let s = 0; s < steps; s += 4) if (s + 2 < steps) h.push([s + 2, it.rh, 2]);
+    return h.length ? h : [[0, it.rh, steps]];
+  }
+  return [[0, it.rh, steps]];
+}
+
+export function posLabel(it, o) {
+  const DN = { 0: 'fondamentale', 1: 'neuvième', 2: 'tierce', 3: it.q.includes('sus4') ? 'quarte' : 'onzième', 4: 'quinte', 5: it.tones.length > 4 ? 'treizième' : 'sixte', 6: 'septième' };
+  const nameOf = m => { const j = it.tones.indexOf(mod12(m)); return j >= 0 ? DN[it.tl[j]] : ''; };
+  if (o.voicing === 'shell') return 'shell : ' + it.rh.map(nameOf).join(' + ') + ' à droite, fondamentale à gauche';
+  if (o.voicing === 'rootless' && it.rlp) {
+    const low = nameOf(it.rh[0]);
+    return 'sans fondamentale, ' + low + ' en bas' + (low === 'tierce' ? ' (forme A)' : low === 'septième' ? ' (forme B)' : '');
+  }
+  const low = it.core[0], j = it.tones.indexOf(mod12(low));
+  if (it.tones.length > 4) return '4 sons sans fondamentale (elle est à gauche), ' + nameOf(low) + ' en bas';
+  const nm = ['état fondamental', '1er renversement', '2e renversement', '3e renversement'][j] || '';
+  return (o.voicing === 'open' ? 'drop 2, à partir du ' : '') + nm + (o.voicing === 'rootless' ? ' (triade : voicing serré)' : '');
+}

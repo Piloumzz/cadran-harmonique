@@ -1,0 +1,11 @@
+{
+  "name": "cadran-harmonique",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cadran interactif pour apprendre les progressions d'accords au piano.",
+  "scripts": {
+    "test": "node --test tests/theory.test.mjs tests/voicing.test.mjs",
+    "start": "python3 -m http.server 8000"
+  }
+}
