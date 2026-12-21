@@ -6,7 +6,7 @@ const isBk = m => [1, 3, 6, 8, 10].includes(mod12(m));
 
 // Toutes les positions serrées (chaque renversement) d'un ensemble de classes de hauteur, note basse dans [lo, hi].
 export function stacks(pcs, lo, hi) {
-  const u = [...new Set(pcs)], out = [];
+  const u = [...new Set(pcs)].sort((a, b) => mod12(a - pcs[0]) - mod12(b - pcs[0])), out = [];
   for (let i = 0; i < u.length; i++) {
     const o = [...u.slice(i), ...u.slice(0, i)];
     for (let s = lo; s <= hi; s++) {

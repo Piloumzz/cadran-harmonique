@@ -1,30 +1,34 @@
-// Interface : état, rendu du cadran et du clavier, modes Écouter / Jouer / En rythme / Oreille / Harmoniser, transport.
+// Interface : état, rendu du cadran et du clavier, modes Écouter / Jouer / En rythme / Technique / Oreille / Harmoniser, transport.
 import { cfg, ROM, Q, MODES, FNAME, COL, mod12, tonicOf, tonicName, lab, pcName, cname, mk } from './theory.js';
 import { voiceChord, fingerSeq, strideFingers, lhHits, rhHits, posLabel } from './voicing.js';
 import { P, LV, PRESETS } from './data.js';
 import * as AU from './audio.js';
+import * as CO from './coach.js';
+import { judge, partOf, legato, expected, matchHit, grade as gradeOf, tolOf, beatName } from './judge.js';
+import { EXOS, buildRun, signature, staffPos } from './technique.js';
+import { staffSVG } from './staff.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const LHC = '#7aa8ff', RHC = '#5fe3c2', OKC = '#ffd35c', BADC = '#ff5d6c', MELC = '#ff8fd0';
+const LHC = '#7aa8ff', RHC = '#5fe3c2', OKC = '#ffd35c', BADC = '#ff5d6c', OLDC = '#9aa5b5', MELC = '#ff8fd0';
 const KB = { KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16 };
-const PLAY = ['listen', 'practice', 'rhythm', 'ear', 'harmo'];
+const PLAY = ['listen', 'practice', 'rhythm', 'tech', 'ear', 'harmo'];
 const GROUPS = [...LV, 'Mes progressions'];
 
 const S0 = { mode: 'major', tonic: 0, prog: 'walk', idx: 0, bpm: 70, beats: 4, arp: false, loop: true, names: true, metro: true, countin: true,
-  voicing: 'close', inv: 'auto', lh: 'oct', sol: false, play: 'listen', help: 'all', strict: false, rndKey: false, weak: true,
+  voicing: 'close', inv: 'auto', lh: 'oct', sol: false, play: 'listen', help: 'all', valid: 'notes', hands: 'both', ahead: true, staff: false, ramp: true, scope: 'full', exo: 'scale', oct: '1', earLen: '1', earMove: true, earInv: true, rndKey: false, weak: true,
   sound: 'piano', eighths: false, swing: false, rhr: 'hold', echo: false, lat: 0, acc: false, earPool: 'dia', earCad: true };
-const S = { ...S0, pv: null, build: false, prevProg: null, reveal: false, lock: false, wait: false, tried: false, ok: 0, err: 0, streak: 0,
+const S = { ...S0, pv: null, build: false, prevProg: null, reveal: false, lock: false, tried: false, missed: false, fresh: false, nt: null, sub: '', prevPlayed: [], ladder: { good: 0, bad: 0 }, sess: null, ok: 0, err: 0, streak: 0,
   del: null, sdel: false, msg: '', fbk: '', tShown: 0, pedal: false, horig: false, xio: null, melKey: '', hans: [],
-  rg: { cur: null, done: true, t0: 0, dur: 1, started: false, last: '', tour: null, tot: null }, ear: { q: 0, last: -1, ans: false } };
-let R = [], EAR = [], HV = [], MEL = [], hang = 0, lastW = 0, DRAFT = null, CUSTOM = [], STATS = {}, MIDIA = null;
-const MID = new Set(), KBH = new Set(), LATCH = new Set(), TO = new Set(), ONSET = new Map();
-const TR = { on: false, iv: null, next: 0, step: 0, ci: 0, count: 0, total: 0, done: false, bus: null, L: [] };
+  rg: { last: '', tour: null, tot: null }, ear: { Q: [], pos: 0, ans: false, res: [], last: 0, cnt: 0 }, tk: null };
+let R = [], EAR = [], HV = [], MEL = [], hang = 0, lastW = 0, DRAFT = null, CUSTOM = [], STATS = {}, DAYS = {}, MIDIA = null, ADV = null, EV = [], KOCT = 0;
+const MID = new Set(), KBH = new Set(), LATCH = new Set(), TO = new Set(), HITS = new Map(), CARRY = new Set(), KDOWN = new Map();
+const TR = { on: false, iv: null, next: 0, step: 0, ci: 0, count: 0, total: 0, done: false, bus: null, L: [], bpm: 70, ton: 0 };
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const zero = () => ({ on: 0, late: 0, early: 0, miss: 0 });
+const zero = () => ({ on: 0, late: 0, early: 0, miss: 0, x: 0 });
 S.rg.tour = zero(); S.rg.tot = zero();
 
 // ---------- raccourcis théorie ----------
@@ -41,43 +45,42 @@ const noOct = s => s.replace(/-?\d+$/, '');
 
 // ---------- progressions perso ----------
 function validSteps(st) {
-  return Array.isArray(st) && st.length > 0 && st.length <= 24 && st.every(s => Array.isArray(s) && Number.isInteger(s[0]) && s[0] >= 1 && s[0] <= 7 && Q[s[1]]
+  return Array.isArray(st) && st.length > 0 && st.length <= 24 && st.every(s => Array.isArray(s) && Number.isInteger(s[0]) && s[0] >= 1 && s[0] <= 7 && CO.isQual(s[1])
     && [-1, 0, 1].includes(s[2] ?? 0) && (s[4] === undefined || [0.5, 1, 2].includes(s[4])));
 }
 const normSteps = st => st.map(s => [s[0], s[1], s[2] || 0, String(s[3] || '').slice(0, 40), s[4] || 1]);
 const normCustom = p => ({ id: p.id, mode: p.mode, lv: 'Mes progressions', nm: String(p.nm || 'Ma progression').slice(0, 60), st: normSteps(p.st),
   why: 'Progression créée par toi.', tip: 'Teste-la avec plusieurs voicings, puis en mode Jouer.', custom: 1 });
 CUSTOM = store.get('cadran.custom', []);
-CUSTOM = Array.isArray(CUSTOM) ? CUSTOM.filter(p => p && typeof p.id === 'string' && MODES[p.mode] && validSteps(p.st)).map(normCustom) : [];
+CUSTOM = Array.isArray(CUSTOM) ? CUSTOM.filter(p => p && typeof p.id === 'string' && CO.isMode(p.mode) && validSteps(p.st)).map(normCustom) : [];
 const saveCustom = () => store.set('cadran.custom', CUSTOM.map(({ id, mode, nm, st }) => ({ id, mode, nm, st })));
 const allP = () => [...P, ...CUSTOM];
 const firstOf = m => P.find(p => p.mode === m) || P[0];
 const getProg = () => (S.prog === '__draft' && DRAFT) ? DRAFT : allP().find(p => p.id === S.prog) || firstOf(S.mode);
 
 // ---------- statistiques ----------
-STATS = store.get('cadran.stats', {});
-if (!STATS || typeof STATS !== 'object') STATS = {};
+STATS = CO.cleanStats(store.get('cadran.stats', {}));
+DAYS = CO.cleanDays(store.get('cadran.days', {}));
 function stat(key, ok, ms) {
-  const s = STATS[key] || (STATS[key] = { n: 0, ok: 0, ms: 0 });
-  s.n++; if (ok) { s.ok++; if (ms) s.ms += ms; }
-  s.d = Date.now(); store.set('cadran.stats', STATS);
+  STATS[key] = CO.addStat(STATS[key], ok, ms, Date.now());
+  DAYS = CO.addDay(DAYS, CO.dayKey(new Date()), ok);
+  if (S.sess) { S.sess.n++; if (ok) S.sess.ok++; }
+  store.set('cadran.stats', STATS); store.set('cadran.days', DAYS);
 }
-const kP = (t = S.tonic) => `p|${S.mode}|${S.prog}|${t}`;
-const kR = (t = S.tonic) => `r|${S.mode}|${S.prog}|${t}`;
+// Mains séparées : résultats comptés à part (p = deux mains, pd = droite, pg = gauche).
+const HK = { both: '', rh: 'd', lh: 'g' };
+const kP = (t = S.tonic) => `p${HK[S.hands]}|${S.mode}|${S.prog}|${t}`;
+const kR = (t = S.tonic) => `r${HK[S.hands]}|${S.mode}|${S.prog}|${t}`;
+const kL = (t = S.tonic) => `l|${S.mode}|${S.prog}|${t}`;
+const kT = (t = S.tonic) => `t${HK[S.hands]}|${S.mode}|${S.exo}|${t}`;
 const randTonic = () => { let p; do p = Math.floor(Math.random() * 12); while (p === S.tonic); return p; };
 function pickTonic() {
   if (!S.weak) return randTonic();
-  const w = [...Array(12).keys()].map(t => {
-    if (t === S.tonic) return 0;
-    const s = STATS[kP(t)];
-    if (!s || !s.n) return 3;
-    const er = 1 - s.ok / s.n, avg = s.ok ? s.ms / s.ok : 4000;
-    return 1 + er * 6 + Math.min(3, avg / 2000);
-  });
-  let r = Math.random() * w.reduce((a, b) => a + b, 0);
-  for (let t = 0; t < 12; t++) { r -= w[t]; if (r <= 0) return t; }
-  return randTonic();
+  const k = S.play === 'rhythm' ? kR : S.play === 'tech' ? kT : kP, now = Date.now();
+  return CO.pickWeighted([...Array(12).keys()].map(t => t === S.tonic ? 0 : CO.weight(STATS[k(t)], now)));
 }
+// Avec « Nouvelle tonalité à chaque tour », la suivante est tirée d'avance pour pouvoir la montrer.
+const nextTon = () => S.nt ?? (S.nt = pickTonic());
 
 // ---------- voicings ----------
 function voiceAll(chords, lead = true) {
@@ -93,25 +96,37 @@ function voiceAll(chords, lead = true) {
 function fingerOne(x) { x.rhf = fingerSeq([x.rh], false)[0]; x.lhf = S.lh === 'stride' ? strideFingers(x) : fingerSeq([x.lh], true)[0]; return x; }
 const voiceOne = (c, prev) => fingerOne(voiceChord(c, prev, VO()));
 
+const progList = t => voiceAll(getProg().st.map(s => mk(S.mode, tonicOf(t, S.mode), s)));
 function rebuild(reset) {
-  S.pv = null;
-  R = voiceAll(getProg().st.map(s => mk(S.mode, ton(), s)));
+  S.pv = null; S.nt = null;
+  R = progList(S.tonic);
   if (reset) S.idx = 0;
   S.idx = Math.min(S.idx, R.length - 1);
-  LATCH.clear(); S.msg = ''; S.fbk = '';
+  LATCH.clear(); S.msg = ''; S.fbk = ''; attempt([]);
   if (S.play === 'ear') buildEar();
+  if (S.play === 'tech') buildTech();
   if (S.play === 'harmo') { const k = `${S.mode}|${S.prog}|${S.tonic}|${R.length}`; if (reset || k !== S.melKey) newMelody(); else hvBuild(); }
   S.tShown = performance.now();
 }
 const view = () => S.pv || R[S.idx];
 const prevOf = () => S.pv ? R[S.idx] : S.idx > 0 ? R[S.idx - 1] : (S.loop && R.length > 1 ? R[R.length - 1] : null);
-const showT = () => S.help === 'all' || S.reveal || !['practice', 'rhythm'].includes(S.play);
-const showN = () => S.help !== 'roman' || S.reveal || !['practice', 'rhythm'].includes(S.play);
+let NX = { k: '', L: [] };
+function nextRound() { const t = nextTon(), k = [t, S.mode, S.prog, S.voicing, S.inv, S.lh, R.length].join(); if (NX.k !== k) NX = { k, L: progList(t) }; return NX.L; }
+function nextOf() {
+  if (S.pv || S.build || !['listen', 'practice', 'rhythm'].includes(S.play) || !R.length) return null;
+  if (S.idx < R.length - 1) return R[S.idx + 1];
+  return S.rndKey ? nextRound()[0] : S.loop && R.length > 1 ? R[0] : null;
+}
+const showT = () => S.help === 'all' || S.reveal || !['practice', 'rhythm', 'tech'].includes(S.play);
+const showN = () => !['roman', 'staff'].includes(S.help) || S.reveal || !['practice', 'rhythm'].includes(S.play);
 const held = () => new Set([...MID, ...KBH, ...LATCH]);
-function req(it) { const a = [...it.rh, ...it.lh]; return S.strict ? new Set(a) : new Set(a.map(mod12)); }
-function matches(it, H) {
-  const need = req(it), got = S.strict ? H : new Set([...H].map(mod12));
-  return got.size === need.size && [...need].every(x => got.has(x));
+const jo = () => ({ valid: S.valid, hands: S.hands, hits: new Set(HITS.keys()), carry: CARRY });
+// Nouvel accord à trouver : les touches encore tenues viennent de l'accord d'avant, elles ne comptent pas comme des fautes.
+function attempt(played) {
+  clearTimeout(ADV); ADV = null;
+  Object.assign(S, { lock: false, reveal: false, tried: false, missed: false, fresh: false, sub: '', prevPlayed: played });
+  CARRY.clear(); held().forEach(m => CARRY.add(m)); HITS.clear();
+  S.tShown = performance.now();
 }
 
 // ---------- oreille & harmonisation ----------
@@ -120,24 +135,94 @@ function buildEar() {
   if (S.earPool === 'prog') { const seen = new Set(); pool = R.filter(c => { const k = c.d + c.q + c.alt; if (seen.has(k)) return false; seen.add(k); return true; }).map(c => mk(S.mode, ton(), c.step)); }
   else pool = [1, 2, 3, 4, 5, 6, 7].map(defChord);
   EAR = voiceAll(pool, false);
-  S.ear.q = Math.min(S.ear.q, EAR.length - 1);
+  pickEar();
 }
-function pickEar() { let i; do i = Math.floor(Math.random() * EAR.length); while (EAR.length > 1 && i === S.ear.last); S.ear = { q: i, last: i, ans: false }; S.msg = ''; S.fbk = ''; }
+const rnd = n => Math.floor(Math.random() * n);
+function earVoice(list) {
+  if (list.length > 1) return voiceAll(list);
+  const c = list[0], inv = S.earInv && S.voicing !== 'shell' ? rnd(c.close.length) : 'auto';
+  const v = voiceChord(c, null, { ...VO(), voicing: S.voicing === 'open' ? 'open' : S.earInv && S.voicing !== 'shell' ? 'close' : S.voicing, inv });
+  if (S.earInv && rnd(2)) { v.rh = v.rh.map(m => m + 12); }
+  return [fingerOne(v)];
+}
+function pickEar() {
+  const n = +S.earLen; let list;
+  if (S.earPool === 'prog') {
+    if (n === 1) { let i; do i = rnd(EAR.length); while (EAR.length > 1 && EAR[i].rom === S.ear.last); list = [mk(S.mode, ton(), EAR[i].step)]; }
+    else { const o = rnd(R.length); list = [...Array(Math.min(n, Math.max(2, R.length)))].map((_, i) => mk(S.mode, ton(), R[(o + i) % R.length].step)); }
+  } else list = CO.earWalk(S.mode, n, S.ear.last).map(defChord);
+  S.ear = { Q: earVoice(list), pos: 0, ans: false, res: [], last: S.earPool === 'prog' ? list[0].rom : list[0].d, cnt: S.ear.cnt };
+  S.msg = ''; S.fbk = '';
+}
+const BEAT = 1.25;
 function earPlay() {
-  if (!AU.ensure() || !EAR.length) return;
+  if (!AU.ensure() || !S.ear.Q.length) return;
   let t = AU.now() + 0.05;
-  if (S.earCad) { playItem(voiceAll([defChord(1)], false)[0], t, 1.1); t += 1.3; }
-  playItem(EAR[S.ear.q], t, 1.8);
+  if (S.earCad) {
+    // Nouvelle tonalité : cadence complète pour l'installer, sinon simple rappel de la tonique.
+    const ref = S.earMove && S.ear.cnt % 5 === 0 && !S.ear.res.length ? [1, 4, 5, 1] : [1];
+    voiceAll(ref.map(defChord)).forEach(v => { playItem(v, t, 0.75); t += 0.8; }); t += 0.45;
+  }
+  S.ear.Q.forEach((q, i) => playItem(q, t + i * BEAT, S.ear.Q.length > 1 ? BEAT * 0.95 : 1.8));
 }
-function earNext() { pickEar(); render(true); earPlay(); }
+function earNext() {
+  if (S.ear.ans) S.ear.cnt++;
+  if (S.earMove && S.ear.ans && S.ear.cnt % 5 === 0) {
+    S.tonic = randTonic(); rebuild(false); fillSelects(); drawStats(); S.msg = `Nouvelle tonalité : ${tname(S.tonic)} ${modeLow()}.`;
+  } else pickEar();
+  render(true); earPlay();
+}
 function earAnswer(d, inn) {
-  if (S.ear.ans) return;
-  const q = EAR[S.ear.q], ok = q.d === d && (q.f === 'X') === inn;
-  S.ear.ans = true; stat(`e|${S.mode}|${q.rom}`, ok);
-  if (ok) { S.ok++; S.streak++; S.fbk = 'ok'; S.msg = `Juste : ${q.rom} (${nmc(q)}).`; }
-  else { S.err++; S.streak = 0; S.fbk = 'bad'; S.msg = `Non : c'était ${q.rom} (${nmc(q)}).`; setTimeout(() => playItem(q, AU.now() + 0.05, 1.6), 250); }
+  const e = S.ear; if (e.ans) return;
+  const q = e.Q[e.pos], ok = q.d === d && (q.f === 'X') === inn, many = e.Q.length > 1;
+  stat(`e|${S.mode}|${q.rom}`, ok); e.res.push(ok); e.pos++;
+  if (ok) S.ok++; else S.err++;
+  e.ans = e.pos >= e.Q.length;
+  const all = e.res.every(Boolean), good = e.ans ? all : ok;
+  S.streak = ok ? S.streak + 1 : 0; S.fbk = good ? 'ok' : 'bad';
+  S.msg = (ok ? 'Juste' : "Non : c'était") + (ok ? ' : ' : ' ') + `${q.rom} (${nmc(q)}).` + (many && !e.ans ? ` Accord ${e.pos + 1} sur ${e.Q.length} ?` : many && e.ans ? ` Enchaînement : ${e.Q.map(c => c.rom).join(' – ')}.` : '');
+  if (!ok) setTimeout(() => { if (S.play === 'ear' && S.ear === e) playItem(q, AU.now() + 0.05, 1.6); }, 250);
   render(true); drawStats();
-  if (ok) setTimeout(() => { if (S.play === 'ear' && S.ear.ans) earNext(); }, 1600);
+  if (e.ans && all) setTimeout(() => { if (S.play === 'ear' && S.ear === e) earNext(); }, many ? 2400 : 1600);
+}
+
+// ---------- technique : gammes et arpèges ----------
+function buildTech() {
+  const run = buildRun({ exo: S.exo, mode: S.mode, ton: ton(), oct: +S.oct, hands: S.hands });
+  S.tk = { ...run, i: 0, err: 0, times: [], vels: [], got: new Set() };
+}
+const techName = () => (S.exo === 'arp' ? 'Arpège de ' : S.exo === 'harm' ? 'Gamme mineure harmonique de ' : 'Gamme de ') + tname(S.tonic) + (S.exo === 'scale' ? ' ' + modeLow() : '');
+const techPc = st => mod12(st.rh ?? st.lh);
+function techOn(m, t, v) {
+  const k = S.tk; if (S.play !== 'tech' || !k) return;
+  if (k.i === 0 && !k.got.size) { k.err = 0; k.times = []; k.vels = []; S.msg = ''; S.fbk = ''; S.sub = ''; }
+  const st = k.steps[k.i], pc = techPc(st), prev = k.i ? techPc(k.steps[k.i - 1]) : null;
+  if (mod12(m) !== pc) {
+    if (mod12(m) === prev && S.hands === 'both') return;
+    k.err++; S.streak = 0; S.fbk = 'bad'; S.msg = showT() ? `Attendu : ${noOct(nameSp(st.rh ?? st.lh))}.` : 'Fausse note.'; drawStatus(); return;
+  }
+  if (!k.got.size) k.times.push(t);
+  k.got.add(m); if (v) k.vels.push(v);
+  if (k.got.size < (S.hands === 'both' ? 2 : 1)) return;
+  k.got = new Set(); k.i++; if (S.fbk === 'bad') { S.fbk = ''; S.msg = ''; }
+  if (k.i < k.steps.length) { drawNow(); drawStatus(); return; }
+  const g = CO.regularity(k.times), clean = k.err === 0; stat(kT(), clean);
+  if (clean) { S.ok++; S.streak++; } else S.err++;
+  const vmax = Math.max(...k.vels), vmin = Math.min(...k.vels);
+  const msg = clean ? 'Sans faute.' : `${k.err} fausse${k.err > 1 ? 's' : ''} note${k.err > 1 ? 's' : ''}.`;
+  const sub = [g ? `régularité ${g.pct} %, environ ${g.bpm} BPM en croches` : '', k.vels.length > 4 ? (vmax - vmin > 35 ? 'nuances inégales : vise le même poids sur chaque doigt' : 'toucher égal') : ''].filter(Boolean).join(' · ');
+  if (S.rndKey) { S.tonic = nextTon(); rebuild(false); fillSelects(); }
+  const er = k.err; buildTech(); S.tk.err = er; S.msg = msg; S.sub = sub; S.fbk = clean ? 'ok' : 'bad';
+  render(true); drawStats();
+}
+const nameSp = m => labm(m, { sp: S.tk.sp });
+function techPlay() {
+  if (S.tk.bus) { S.tk.bus.gain.setTargetAtTime(0, AU.now(), 0.04); S.tk.bus = null; updateButtons(); return; }
+  if (!AU.ensure()) return;
+  const b = S.tk.bus = AU.bus(), d = 30 / S.bpm, t0 = AU.now() + 0.05, k = S.tk;
+  k.steps.forEach((st, i) => [st.rh, st.lh].forEach(m => { if (m !== null) AU.tone(m, t0 + i * d, d * 0.95, 0.16, b, S.sound); }));
+  setTimeout(() => { if (S.tk && S.tk.bus === b) { S.tk.bus = null; updateButtons(); } }, (k.steps.length * d + 0.2) * 1000);
+  updateButtons();
 }
 function newMelody() {
   const out = []; let prev = 72;
@@ -197,7 +282,8 @@ function nodeSVG(c, inn, on, u, names) {
     (small ? `<text x="${x}" y="${y + (inn ? 13 : 16)}" text-anchor="middle" font-family="Inter, sans-serif" font-size="${inn ? 9.5 : 11}" fill="${on ? '#07110d' : k}" opacity="${u ? 0.95 : 0.55}">${esc(small)}</text>` : '') + '</g>';
 }
 function wctx() {
-  if (S.play === 'ear') return { L: EAR, cur: S.ear.ans ? EAR[S.ear.q] : null, lines: false, names: S.ear.ans, all: true };
+  if (S.play === 'ear') return { L: EAR, cur: S.ear.pos ? S.ear.Q[S.ear.pos - 1] : null, lines: false, names: S.ear.ans, all: true };
+  if (S.play === 'tech') return { L: [], cur: defChord(1), lines: false, names: true, all: true };
   if (S.play === 'harmo') return { L: [], cur: S.hans[S.idx] ? HV[S.idx] : null, lines: false, names: true, all: true };
   return { L: R, cur: view(), lines: true, names: showN(), all: false };
 }
@@ -243,20 +329,50 @@ function moveText(p, v) {
   const mv = pairs.length ? ' · <em>bougent</em> ' + pairs.map(([f, t]) => `${labm(f, p)} → ${labm(t, v)} (${iv(t - f)})`).join(', ') : '';
   return k + mv;
 }
-function rowsHTML(v, prev) {
+function rowsHTML(v, prev, nx) {
   const rows = [['Position', posLabel(v, VO())]];
   if (prev !== undefined) rows.push(['Mouvement', moveText(prev, v)]);
+  if (nx) rows.push(['Ensuite', nextText(v, nx)]);
   return rows.map(([a, b]) => `<div><span>${a}</span>${b}</div>`).join('');
 }
+function nextText(v, nx) {
+  const newKey = S.rndKey && S.idx === R.length - 1 && S.nt !== null ? ` (nouvelle tonalité : ${esc(tname(S.nt))} ${modeLow()})` : '';
+  const keep = v.rh.filter(m => nx.rh.includes(m)).map(m => esc(noOct(labm(m, nx))));
+  return `<b>${esc(showN() ? nmc(nx) : nx.rom)}</b>${newKey}` + (showT() && keep.length ? ` · <em>garde</em> ${keep.join(' ')}` : '');
+}
+function drawStaff() {
+  const el = $('staffBox'), on = S.staff || S.help === 'staff' && ['practice', 'rhythm', 'tech'].includes(S.play);
+  let cols = null, label = '';
+  const pos = (ms, sp) => ms.map(m => staffPos(m, sp, S.mode)), col = (v, h, o) => { const p = partOf(v, h); return { rh: pos(p.rh, v.sp), lh: pos(p.lh, v.sp), o }; };
+  if (on && S.play === 'tech' && S.tk) {
+    const a = Math.floor(S.tk.i / 8) * 8;
+    cols = S.tk.steps.slice(a, a + 8).map((st, j) => ({ rh: st.rh === null ? [] : pos([st.rh], S.tk.sp), lh: st.lh === null ? [] : pos([st.lh], S.tk.sp), o: a + j === S.tk.i ? 1 : 0.4 }));
+    label = techName();
+  } else if (on && ['listen', 'practice', 'rhythm'].includes(S.play) && R.length) {
+    const h = S.play === 'listen' ? 'both' : S.hands, nx = S.ahead ? nextOf() : null;
+    cols = [col(view(), h, 1)]; if (nx) cols.push(col(nx, h, 0.45)); label = "Accord en cours sur la portée, puis l'accord suivant";
+  }
+  el.hidden = !cols;
+  if (cols) el.innerHTML = staffSVG({ cols, sig: signature(S.mode, ton()), gap: S.play === 'tech' ? 30 : 62, label: esc(label), col: { ink: '#8d97a7', line: '#3a4553', rh: RHC, lh: LHC } });
+}
+const HN = { both: 'deux mains', rh: 'main droite', lh: 'main gauche' };
 const sep = '<span class="sep" aria-hidden="true">›</span>';
 function drawNow() {
   const m = S.play;
   if (m === 'ear') {
-    const q = EAR[S.ear.q], a = S.ear.ans;
-    $('chips').innerHTML = '';
+    const e = S.ear, a = e.ans, q = e.Q[Math.max(0, e.pos - 1)], many = e.Q.length > 1;
+    $('chips').innerHTML = many ? e.Q.map((c, j) => `<span class="chip${j === e.pos ? ' on' : ''}${j < e.pos ? ' done' : ''}" style="--c:${COL.T}">${j < e.pos ? esc(c.rom) + (e.res[j] ? ' ✓' : ' ✗') : '?'}</span>`).join(sep) : '';
     $('name').textContent = a ? nmc(q) : '?'; $('name').style.color = a ? COL[q.f] : 'var(--ink)';
-    $('meta').innerHTML = a ? `${q.rom} · <b style="color:${COL[q.f]}">${FNAME[q.f]}</b> · ${esc(q.role)}` : `Écoute, puis touche le degré sur le cadran (${esc(tname(S.tonic))} ${modeLow()}${S.earCad ? ', tonique jouée avant' : ''}).`;
-    $('rows').innerHTML = a ? rowsHTML(q) : `<div><span>Questions</span>${S.earPool === 'dia' ? 'les 7 accords du mode' : 'les accords de la progression'}</div>`;
+    $('meta').innerHTML = a ? `${q.rom} · <b style="color:${COL[q.f]}">${FNAME[q.f]}</b> · ${esc(q.role)}` : `${many ? `Écoute les ${e.Q.length} accords, puis touche leurs degrés dans l'ordre` : 'Écoute, puis touche le degré sur le cadran'} (${esc(tname(S.tonic))} ${modeLow()}${S.earCad ? ', tonique jouée avant' : ''}).`;
+    $('rows').innerHTML = a ? rowsHTML(q) : `<div><span>Questions</span>${S.earPool === 'dia' ? 'les 7 accords du mode' : 'les accords de la progression'}${S.earMove ? ` · nouvelle tonalité dans ${5 - e.cnt % 5}` : ''}</div>`;
+    return;
+  }
+  if (m === 'tech') {
+    const k = S.tk, st = k.steps[k.i], t = showT(), up = k.i <= k.top, m0 = st.rh ?? st.lh;
+    $('chips').innerHTML = '';
+    $('name').textContent = t ? noOct(nameSp(m0)) : '?'; $('name').style.color = st.rh !== null ? RHC : LHC;
+    $('meta').innerHTML = `${esc(techName())} · ${HN[S.hands]} · note ${k.i + 1} sur ${k.steps.length}, ${up ? 'en montant' : 'en descendant'}`;
+    $('rows').innerHTML = t ? `<div><span>Doigt</span>${[st.rh !== null ? 'droite ' + st.rf : '', st.lh !== null ? 'gauche ' + st.lf : ''].filter(Boolean).join(' · ')}</div><div><span>Suite</span>${k.steps.slice(k.i + 1, k.i + 6).map(x => esc(noOct(nameSp(x.rh ?? x.lh)))).join(' ') || 'fin'}</div>` : '<div>Joue de mémoire, une note après l\'autre.</div>';
     return;
   }
   if (m === 'harmo') {
@@ -272,33 +388,42 @@ function drawNow() {
   $('chips').innerHTML = R.map((c, i) => `<button class="chip${i === S.idx && !S.pv ? ' on' : ''}${i < S.idx ? ' done' : ''}" style="--c:${COL[c.f]}" data-i="${i}">${esc(sn ? nmc(c) : c.rom)}${c.len && c.len !== 1 ? (c.len < 1 ? ' ½' : ' ×2') : ''}</button>`).join(sep);
   $('name').textContent = sn ? nmc(v) : v.rom; $('name').style.color = k;
   $('meta').innerHTML = (sn ? `${v.rom} · ` : '') + `<b style="color:${k}">${FNAME[v.f]}</b> · ${esc(v.role)}` + (st ? ' · ' + v.tones.map(p => pcn(v, p)).join(' ') : ' · trouve les notes') + (S.pv ? ' · <b>hors progression</b>' : '');
-  $('rows').innerHTML = st ? rowsHTML(v, prevOf())
-    : `<div>${S.help === 'name' ? 'Trouve les notes et la position sans aide.' : "Trouve l'accord à partir du degré et de la tonalité (" + esc(tname(S.tonic)) + ' ' + modeLow() + ').'}</div>`;
+  const nx = S.ahead ? nextOf() : null;
+  $('rows').innerHTML = st ? rowsHTML(v, prevOf(), nx)
+    : (nx ? `<div><span>Ensuite</span>${nextText(v, nx)}</div>` : '') + `<div>${S.help === 'name' ? 'Trouve les notes et la position sans aide.' : S.help === 'staff' ? 'Lis les notes sur la portée.' : "Trouve l'accord à partir du degré et de la tonalité (" + esc(tname(S.tonic)) + ' ' + modeLow() + ').'}</div>`;
 }
 function drawStatus() {
   const fb = $('fb'), m = S.play;
   if (m === 'listen') { fb.hidden = !S.msg; fb.className = 'toast'; fb.textContent = S.msg; return; }
+  const hd = S.hands === 'both' ? '' : ' (' + HN[S.hands] + ')';
   fb.hidden = false; fb.className = 'toast ' + S.fbk;
   let main = S.msg, score = '';
-  if (m === 'practice') { const it = R[S.idx]; main = main || 'À toi : joue ' + (showN() ? nmc(it) : it.rom); score = `Réussis ${S.ok} · Erreurs ${S.err} · Série ${S.streak}`; }
-  else if (m === 'rhythm') { const t = S.rg.tot; main = main || (TR.on ? 'Joue chaque accord sur le premier temps.' : 'Appuie sur Démarrer : décompte, puis joue chaque accord sur son premier temps.'); score = (S.rg.last ? S.rg.last + ' · ' : '') + `Total : ${t.on} à temps, ${t.late} en retard, ${t.early} en avance, ${t.miss} manqués`; }
+  if (m === 'practice') { const it = R[S.idx]; main = main || 'À toi : joue ' + (showN() ? nmc(it) : it.rom) + hd; score = `Réussis ${S.ok} · Erreurs ${S.err} · Série ${S.streak}`; }
+  else if (m === 'rhythm') { const t = S.rg.tot; const w = S.scope === 'full' ? 'le motif complet' : 'chaque accord sur son premier temps'; main = main || (TR.on ? 'Joue ' + w + hd + '.' : `Appuie sur Démarrer : décompte, puis joue ${w}${hd}.`);
+    score = (S.rg.last ? S.rg.last + ' ' : '') + `Total : ${t.on} à temps, ${t.late} en retard, ${t.early} en avance, ${t.miss} manqués, ${t.x} en trop.` + (S.ramp ? ` Palier ${S.bpm} BPM : ${S.ladder.good} tour${S.ladder.good > 1 ? 's' : ''} propre${S.ladder.good > 1 ? 's' : ''} sur ${CO.CLEAN}` : ''); }
+  else if (m === 'tech') { main = main || 'À toi : ' + techName() + hd; score = `Sans faute ${S.ok} · À refaire ${S.err} · Série ${S.streak}`; }
   else if (m === 'ear') { main = main || 'Quel degré entends-tu ?'; score = `Réussis ${S.ok} · Erreurs ${S.err} · Série ${S.streak}`; }
   else { main = main || 'Choisis un accord qui contient la note de mélodie.'; score = `${S.hans.filter(Boolean).length} / ${R.length} accords choisis`; }
-  fb.innerHTML = `<div>${esc(main)}</div><div class="score">${esc(score)}</div>`;
+  fb.innerHTML = `<div>${esc(main)}</div>${S.sub ? `<div class="score">${esc(S.sub)}</div>` : ''}<div class="score">${esc(score)}</div>`;
 }
 
 // ---------- rendu : clavier ----------
 const isB = m => [1, 3, 6, 8, 10].includes(mod12(m));
 function pctx() {
-  if (S.play === 'ear') return { v: S.ear.ans ? EAR[S.ear.q] : null, ref: EAR, show: true };
+  if (S.play === 'ear') return { v: S.ear.pos ? S.ear.Q[S.ear.pos - 1] : null, ref: [...EAR, ...S.ear.Q], show: true };
+  if (S.play === 'tech') {
+    const k = S.tk, one = st => ({ rh: st && st.rh !== null ? [st.rh] : [], lh: st && st.lh !== null ? [st.lh] : [], rhf: st ? [st.rf] : [], lhf: st ? [st.lf] : [], sp: k.sp });
+    return { v: one(k.steps[k.i]), nx: one(k.steps[k.i + 1]), ref: k.steps.map(one), show: showT(), soft: new Set(k.steps.flatMap(st => [st.rh, st.lh])) };
+  }
   if (S.play === 'harmo') return { v: S.hans[S.idx] ? HV[S.idx] : null, ref: R, show: true, mel: MEL[S.idx], spell: R[S.idx] };
-  return { v: view(), ref: R, show: showT() };
+  return { v: view(), nx: S.ahead ? nextOf() : null, ref: R, show: showT() };
 }
 function drawPiano(center) {
   if (!R.length) return;
   const pv = $('piano'), x = pctx(), v = x.v, H = held(), spell = v || x.spell || R[S.idx];
-  const validating = S.play === 'practice' || S.play === 'rhythm', need = validating ? req(R[S.idx]) : null;
-  const all = [...x.ref.flatMap(c => [...c.lh, ...c.rh]), ...(v ? [...v.lh, ...v.rh] : []), ...H, ...(x.mel != null ? [x.mel] : [])];
+  const validating = S.play === 'practice' || S.play === 'rhythm', hand = validating ? S.hands : 'both', key = S.valid === 'exact' ? m => m : mod12, need = validating ? (p => new Set([...p.lh, ...p.rh].map(key)))(partOf(R[S.idx], S.hands)) : S.play === 'tech' ? new Set([...x.v.rh, ...x.v.lh].map(mod12)) : null;
+  const nx = x.show && x.nx ? partOf(x.nx, hand) : { rh: [], lh: [] }, ghost = new Map([...nx.lh.map(m => [m, LHC]), ...nx.rh.map(m => [m, RHC])]);
+  const all = [...x.ref.flatMap(c => [...c.lh, ...c.rh]), ...(v ? [...v.lh, ...v.rh] : []), ...ghost.keys(), ...H, ...(x.mel != null ? [x.mel] : [])];
   let lo = Math.max(21, Math.min(...all) - 3), hi = Math.min(108, Math.max(...all) + 3);
   while (isB(lo)) lo--; while (isB(hi)) hi++;
   const wh = []; for (let m = lo; m <= hi; m++) if (!isB(m)) wh.push(m);
@@ -307,20 +432,22 @@ function drawPiano(center) {
   pv.setAttribute('viewBox', `0 0 ${wh.length * ww} ${Hh}`);
   const st = x.show && !!v, lh = new Map(st ? v.lh.map((m, i) => [m, v.lhf[i]]) : []), rh = new Map(st ? v.rh.map((m, i) => [m, v.rhf[i]]) : []);
   const r = Math.min(9, ww * 0.36), fz = r * 1.25;
-  const good = m => !validating || (S.strict ? need.has(m) : need.has(mod12(m)));
+  const good = m => !validating || need.has(key(m)), aside = { lh: hand === 'rh', rh: hand === 'lh' };
   const info = m => {
-    if (H.has(m)) return { c: good(m) ? OKC : BADC, f: lh.get(m) || rh.get(m) };
+    if (H.has(m)) return { c: S.play === 'tech' ? (x.soft && [...x.soft].some(y => mod12(y) === mod12(m)) ? OKC : BADC) : good(m) ? OKC : CARRY.has(m) ? OLDC : BADC, f: lh.get(m) || rh.get(m) };
     if (x.mel === m) return { c: MELC };
-    if (lh.has(m)) return { c: LHC, f: lh.get(m) };
-    if (rh.has(m)) return { c: RHC, f: rh.get(m) };
+    if (lh.has(m)) return { c: aside.lh ? (isB(m) ? '#2c3c5c' : '#d3dff5') : LHC, f: aside.lh ? 0 : lh.get(m) };
+    if (rh.has(m)) return { c: aside.rh ? (isB(m) ? '#1f4a40' : '#cdeee5') : RHC, f: aside.rh ? 0 : rh.get(m) };
     return null;
   };
   const fing = (cx, y, f) => `<circle cx="${cx}" cy="${y}" r="${r}" fill="#07090d" pointer-events="none"/><text x="${cx}" y="${y + fz * 0.36}" text-anchor="middle" font-family="Inter, sans-serif" font-size="${fz}" font-weight="700" fill="#fff" pointer-events="none">${f}</text>`;
   const nm = (cx, y, m, sz) => S.names ? `<text x="${cx}" y="${y}" text-anchor="middle" font-family="Inter, sans-serif" font-size="${sz}" font-weight="700" fill="#07110d" pointer-events="none">${esc(noOct(labm(m, spell)))}</text>` : '';
+  // Accord suivant : contour pointillé sur les touches à préparer, contour plein sur celles à garder.
+  const nextMark = (m, xx, w, h) => { const c = ghost.get(m); if (!c) return ''; const keep = lh.has(m) || rh.has(m); return `<rect x="${xx + 2.2}" y="2" width="${w - 4.4}" height="${h - 4.4}" rx="2" fill="none" stroke="${keep ? '#07110d' : isB(m) ? c : c === LHC ? '#2f62c4' : '#12876a'}" stroke-width="1.6"${keep ? '' : ' stroke-dasharray="4 3"'} pointer-events="none"/>`; };
   let s = '';
   wh.forEach((m, i) => {
     const xx = i * ww, o = info(m), cx = xx + ww / 2;
-    s += `<rect data-m="${m}" x="${xx + 0.6}" y="0" width="${ww - 1.2}" height="${Hh}" rx="3" fill="${o ? o.c : '#f1f4f8'}"/>`;
+    s += `<rect data-m="${m}" x="${xx + 0.6}" y="0" width="${ww - 1.2}" height="${Hh}" rx="3" fill="${o ? o.c : '#f1f4f8'}"/>` + nextMark(m, xx + 0.6, ww - 1.2, Hh);
     if (o) s += nm(cx, Hh - r * 2 - 10, m, Math.min(11, ww * 0.42)) + (o.f ? fing(cx, Hh - r - 5, o.f) : '');
     else if (m % 12 === 0) s += `<text x="${cx}" y="${Hh - 7}" text-anchor="middle" font-family="Inter, sans-serif" font-size="${Math.min(10, ww * 0.38)}" fill="#8d97a7" pointer-events="none">${cfg.sol ? 'Do' + (m / 12 - 2) : 'C' + (m / 12 - 1)}</text>`;
   });
@@ -328,7 +455,7 @@ function drawPiano(center) {
     if (!isB(m)) continue;
     const i = wh.indexOf(m - 1); if (i < 0) continue;
     const xx = (i + 1) * ww - bw / 2, o = info(m), cx = xx + bw / 2;
-    s += `<rect data-m="${m}" x="${xx}" y="0" width="${bw}" height="${bh}" rx="2" fill="${o ? o.c : '#151820'}"/>`;
+    s += `<rect data-m="${m}" x="${xx}" y="0" width="${bw}" height="${bh}" rx="2" fill="${o ? o.c : '#151820'}"/>` + nextMark(m, xx, bw, bh);
     if (o) s += nm(cx, bh - r * 2 - 8, m, Math.min(9, bw * 0.5)) + (o.f ? fing(cx, bh - r - 4, o.f) : '');
   }
   pv.innerHTML = s;
@@ -381,7 +508,7 @@ function importJSON(txt) {
   const arr = Array.isArray(d) ? d : d && Array.isArray(d.progressions) ? d.progressions : null;
   if (!arr) return 'Aucune progression trouvée.';
   let n = 0;
-  for (const p of arr) if (p && MODES[p.mode] && validSteps(p.st)) { CUSTOM.push(normCustom({ id: 'c' + Date.now() + '_' + n, mode: p.mode, nm: p.nm, st: p.st })); n++; }
+  for (const p of arr) if (p && CO.isMode(p.mode) && validSteps(p.st)) { CUSTOM.push(normCustom({ id: 'c' + Date.now() + '_' + n, mode: p.mode, nm: p.nm, st: p.st })); n++; }
   saveCustom();
   return n ? `${n} progression${n > 1 ? 's' : ''} importée${n > 1 ? 's' : ''}.` : 'Aucune progression valide dans ce fichier.';
 }
@@ -398,26 +525,57 @@ function fillSelects() {
 
 // ---------- rendu : statistiques ----------
 function cell(label, s, cur, sub) {
-  const r = s && s.n ? s.ok / s.n : null;
-  const bg = r === null ? '#161b24' : `hsl(${Math.round(r * 130)} 50% 20%)`;
-  const avg = s && s.ok && s.ms ? ` · ${(s.ms / s.ok / 1000).toFixed(1)} s` : '';
-  return `<div class="cell${cur ? ' cur' : ''}" style="background:${bg}"><b>${esc(label)}</b><span>${r === null ? '—' : Math.round(r * 100) + ' %'}</span><span class="hint">${s && s.n ? s.n + (sub || '') + avg : 'pas encore'}</span></div>`;
+  const x = CO.rate(s), bg = x === null ? '#161b24' : `hsl(${Math.round(x * 130)} 50% 20%)`, ms = CO.avgMs(s);
+  const extra = (ms ? ` · ${(ms / 1000).toFixed(1)} s` : '') + (s && s.bpm ? ` · ${s.bpm} BPM` : '');
+  return `<div class="cell${cur ? ' cur' : ''}" style="background:${bg}"><b>${esc(label)}</b><span>${x === null ? '—' : Math.round(x * 100) + ' %'}</span><span class="hint">${s && s.n ? s.n + (sub || '') + extra : 'pas encore'}</span></div>`;
+}
+// Une seule série : réussite par jour travaillé. L'ordonnée est fixe (0 à 100 %) pour ne pas exagérer les variations.
+function curveHTML() {
+  const L = CO.lastDays(DAYS, 30, new Date()), W = 520, Hh = 150, l = 50, b = 22, t = 10, r = 46, on = L.map((d, i) => ({ ...d, i })).filter(d => d.n);
+  if (!on.length) return '<p class="hint">Ta courbe apparaîtra ici après ta première réponse.</p>';
+  const X = i => l + i * (W - l - r) / 29, Y = v => t + (1 - v) * (Hh - t - b), fr = d => d.d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }), end = on[on.length - 1];
+  const grid = [0, 0.5, 1].map(v => `<path d="M${l} ${Y(v)}H${W - r}" stroke="#232a35"/><text x="${l - 8}" y="${Y(v) + 4}" text-anchor="end">${v * 100} %</text>`).join('');
+  const line = on.length > 1 ? `<path d="M${on.map(d => X(d.i).toFixed(1) + ' ' + Y(d.ok / d.n).toFixed(1)).join('L')}" fill="none" stroke="#5fe3c2" stroke-width="2" stroke-linejoin="round"/>` : '';
+  const pts = on.map(d => { const tx = `${fr(d)} : ${Math.round(d.ok / d.n * 100)} % sur ${d.n} réponse${d.n > 1 ? 's' : ''}`; return `<g class="pt"><title>${tx}</title><circle cx="${X(d.i)}" cy="${Y(d.ok / d.n)}" r="12" fill="transparent"/><circle class="d" cx="${X(d.i)}" cy="${Y(d.ok / d.n)}" r="4.5" fill="#5fe3c2" stroke="#10141b" stroke-width="2"/></g>`; }).join('');
+  const table = on.slice().reverse().map(d => `<tr><td>${fr(d)}</td><td>${Math.round(d.ok / d.n * 100)} %</td><td>${d.n}</td></tr>`).join('');
+  return `<svg class="curve" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Réussite par jour sur 30 jours, dernier jour ${Math.round(end.ok / end.n * 100)} %">${grid}<text x="${l}" y="${Hh - 4}">${fr(L[0])}</text><text x="${W - r}" y="${Hh - 4}" text-anchor="end">aujourd'hui</text>${line}${pts}<text class="v" x="${X(end.i) + 10}" y="${Y(end.ok / end.n) + 4}">${Math.round(end.ok / end.n * 100)} %</text></svg>` +
+    `<details class="dt"><summary>Voir les chiffres</summary><table><thead><tr><th>Jour</th><th>Réussite</th><th>Réponses</th></tr></thead><tbody>${table}</tbody></table></details>`;
 }
 function drawStats() {
   const p = getProg();
   if (S.prog === '__draft') { $('statsBody').innerHTML = '<p class="hint">Enregistre la progression pour suivre tes résultats.</p>'; return; }
-  const T = [...Array(12).keys()];
+  const T = [...Array(12).keys()], hd = S.hands === 'both' ? '' : ' (' + HN[S.hands] + ')';
   const eKeys = Object.keys(STATS).filter(k => k.startsWith(`e|${S.mode}|`));
   const roms = [...new Set([...[1, 2, 3, 4, 5, 6, 7].map(d => defChord(d).rom), ...eKeys.map(k => k.split('|')[2])])];
+  const row = (h, key, sub) => `<div class="srow"><h3>${h}</h3><div class="cells">${T.map(t => cell(tname(t), STATS[key(t)], t === S.tonic, sub)).join('')}</div></div>`;
   $('statsBody').innerHTML =
-    `<div class="srow"><h3>Jouer : « ${esc(p.nm)} », par tonalité</h3><div class="cells">${T.map(t => cell(tname(t), STATS[kP(t)], t === S.tonic, ' essais')).join('')}</div></div>` +
-    `<div class="srow"><h3>En rythme : accords à temps, par tonalité</h3><div class="cells">${T.map(t => cell(tname(t), STATS[kR(t)], t === S.tonic, ' accords')).join('')}</div></div>` +
-    `<div class="srow"><h3>Oreille : degrés reconnus (${MODES[S.mode].nm.toLowerCase()})</h3><div class="cells">${roms.map(r => cell(r, STATS[`e|${S.mode}|${r}`], false, ' questions')).join('')}</div></div>` +
-    `<div class="acts"><p class="hint" style="flex:1 1 260px">Avec « Priorité aux tonalités faibles », le hasard te ramène plus souvent vers les cases rouges, lentes ou jamais jouées. Les résultats restent dans ce navigateur.</p><button class="btn" id="sReset">${S.sdel ? 'Confirmer : tout effacer' : 'Réinitialiser'}</button></div>`;
+    '<div class="acts"><button class="btn main" id="sSess">Séance guidée (15 min)</button></div>' +
+    `<div class="srow"><h3>Réussite par jour, 30 derniers jours</h3>${curveHTML()}</div>` +
+    row(`Jouer${hd} : « ${esc(p.nm)} », justes du premier coup`, kP, ' essais') +
+    row('Legato : notes communes tenues', kL, ' passages') +
+    row(`En rythme${hd} : à temps, et meilleur tempo propre`, kR, ' attaques') +
+    row(`Technique${hd} : ${EXOS[S.exo].toLowerCase()} sans faute`, kT, ' passages') +
+    `<div class="srow"><h3>Oreille : degrés reconnus (${MODES[S.mode].nm.toLowerCase()})</h3><div class="cells">${roms.map(x => cell(x, STATS[`e|${S.mode}|${x}`], false, ' questions')).join('')}</div></div>` +
+    `<p class="hint">Les pourcentages portent sur tes ${CO.HIST} dernières réponses. Avec « Priorité aux tonalités faibles », le hasard te ramène vers les cases ratées, lentes, anciennes ou jamais jouées.</p>` +
+    `<div class="acts"><button class="btn" id="sExp">Sauvegarder mes progrès</button><label class="btn file">Restaurer<input type="file" id="sImp" accept=".json,application/json"></label><button class="btn" id="sReset">${S.sdel ? 'Confirmer : tout effacer' : 'Réinitialiser'}</button></div><p class="hint" id="sMsg" aria-live="polite">Les résultats restent dans ce navigateur : sauvegarde-les pour changer d'appareil.</p>`;
 }
-const PLAYNM = { listen: 'Écouter', practice: 'Jouer', rhythm: 'En rythme', ear: 'Oreille', harmo: 'Harmoniser' };
-function drawSum() { $('sum').innerHTML = `<b>${esc(tname(S.tonic))} ${modeLow()}</b> · ${esc(getProg().nm)} · ${PLAYNM[S.play]}`; }
-function render(center = true) { drawWheel(); drawNow(); drawPiano(center); drawStatus(); drawSum(); }
+function exportAll() {
+  const d = { format: 'cadran-harmonique-progres', version: 1, stats: STATS, days: DAYS, progressions: CUSTOM.map(({ id, nm, mode, st }) => ({ id, nm, mode, st })) };
+  const a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' }));
+  a.href = u; a.download = `cadran-harmonique-${CO.dayKey(new Date())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+}
+function importAll(txt) {
+  let d; try { d = JSON.parse(txt); } catch (e) { return "Ce n'est pas du JSON lisible."; }
+  if (!d || d.format !== 'cadran-harmonique-progres') return "Ce fichier n'est pas une sauvegarde de progrès.";
+  STATS = CO.cleanStats(d.stats); DAYS = CO.cleanDays(d.days);
+  const ps = Array.isArray(d.progressions) ? d.progressions.filter(p => p && typeof p.id === 'string' && /^c[\d_]+$/.test(p.id) && CO.isMode(p.mode) && validSteps(p.st)).map(normCustom) : [];
+  CUSTOM = [...CUSTOM.filter(p => !ps.some(x => x.id === p.id)), ...ps];
+  saveCustom(); store.set('cadran.stats', STATS); store.set('cadran.days', DAYS);
+  return `Progrès restaurés : ${Object.keys(STATS).length} cases, ${Object.keys(DAYS).length} jours.`;
+}
+const PLAYNM = { listen: 'Écouter', practice: 'Jouer', rhythm: 'En rythme', tech: 'Technique', ear: 'Oreille', harmo: 'Harmoniser' };
+function drawSum() { $('sum').innerHTML = `<b>${esc(tname(S.tonic))} ${modeLow()}</b> · ${esc(S.play === 'tech' ? EXOS[S.exo] : getProg().nm)} · ${PLAYNM[S.play]}`; }
+function render(center = true) { drawWheel(); drawNow(); drawPiano(center); drawStatus(); drawSum(); drawStaff(); drawSess(); saveSet(); }
 function renderAll() { fillSelects(); drawAbout(); render(true); drawStats(); $('buildHint').hidden = !S.build; updateButtons(); }
 
 // ---------- son ----------
@@ -440,9 +598,9 @@ function tStart(countIn) {
   if (S.play === 'harmo') S.idx = 0;
   if (!S.loop && S.idx >= R.length - 1) S.idx = 0;
   S.pv = null; TR.bus = AU.bus();
-  Object.assign(TR, { on: true, done: false, next: AU.now() + 0.08, step: 0, ci: S.idx, count: countIn && S.countin ? 4 : 0, L: tList() });
+  EV = [];
+  Object.assign(TR, { on: true, done: false, bpm: S.bpm, ton: S.tonic, tour: { ...zero(), ton: S.tonic, bpm: S.bpm }, next: AU.now() + 0.08, step: 0, ci: S.idx, count: countIn && S.countin ? 4 : 0, L: tList() });
   TR.total = TR.count;
-  if (S.play === 'rhythm') Object.assign(S.rg, { cur: null, done: true, started: false, tour: zero() });
   TR.iv = setInterval(pump, 25); pump(); updateButtons();
 }
 function tStop(silent) {
@@ -450,22 +608,26 @@ function tStop(silent) {
   TO.forEach(clearTimeout); TO.clear();
   if (TR.on && TR.bus) TR.bus.gain.setTargetAtTime(0, AU.now(), 0.06);
   TR.on = false;
-  if (S.play === 'rhythm' && S.rg.cur !== null && !S.rg.done) S.rg.done = true;
+  EV = [];
   if (!silent) { if (S.msg.startsWith('Décompte')) S.msg = ''; drawStatus(); updateButtons(); }
 }
+// En rythme, on programme plus tôt : les notes jouées un peu en avance doivent trouver leur événement.
 function pump() {
-  const spb = 60 / S.bpm;
-  while (TR.on && !TR.done && TR.next < AU.now() + 0.12) { const d = TR.count > 0 ? spb : stepDur(TR.step, spb); tick(TR.next, spb); TR.next += d; }
+  const la = S.play === 'rhythm' ? 0.32 : 0.12;
+  while (TR.on && !TR.done && TR.next < AU.now() + la) {
+    if (TR.step === 0) TR.bpm = S.bpm;
+    const spb = 60 / TR.bpm, d = TR.count > 0 ? spb : stepDur(TR.step, spb); tick(TR.next, spb); TR.next += d;
+  }
 }
 function tick(t, spb) {
   if (TR.count > 0) { const n = TR.count; AU.click(t, n === TR.total, TR.bus); at(t, () => { S.msg = 'Décompte : ' + n; drawStatus(); }); TR.count--; return; }
-  const L = TR.L, i = TR.ci, it = L[i], steps = chordBeats(it) * 2, k = TR.step;
+  const L = TR.L, i = TR.ci, it = L[i], steps = chordBeats(it) * 2, k = TR.step, rhythm = S.play === 'rhythm';
   const sdur = j => { let s = 0; for (let x = k; x < Math.min(steps, k + j); x++) s += stepDur(x, spb); return s; };
-  if (k === 0) at(t, () => onChordStart(i, t));
-  if (S.play !== 'rhythm' || S.acc) {
-    for (const [s, notes, len] of rhHits(it, steps, VO())) if (s === k) playRHnotes(notes, t, sdur(len) * 0.97, TR.bus);
-    for (const [s, notes, len] of lhHits(it, steps, VO())) if (s === k) notes.forEach(m => AU.tone(m, t, sdur(len) * 0.95, 0.2, TR.bus, S.sound));
-  }
+  if (k === 0) { const tn = TR.ton; at(t, () => onChordStart(i, L, tn)); if (rhythm) expect(it, steps, t, spb); }
+  // Mains séparées : l'app joue la main que tu ne travailles pas.
+  const other = h => !rhythm || S.acc || (S.hands !== 'both' && S.hands !== h);
+  if (other('rh')) for (const [s, notes, len] of rhHits(it, steps, VO())) if (s === k) playRHnotes(notes, t, sdur(len) * 0.97, TR.bus);
+  if (other('lh')) for (const [s, notes, len] of lhHits(it, steps, VO())) if (s === k) notes.forEach(m => AU.tone(m, t, sdur(len) * 0.95, 0.2, TR.bus, S.sound));
   if (S.play === 'harmo' && k === 0 && MEL[i] != null) AU.tone(MEL[i], t, sdur(steps) * 0.95, 0.17, TR.bus, S.sound);
   if (S.metro && k % 2 === 0) AU.click(t, k === 0, TR.bus);
   TR.step++;
@@ -473,90 +635,135 @@ function tick(t, spb) {
     TR.step = 0;
     const tEnd = t + stepDur(k, spb);
     if (i >= L.length - 1) {
-      if (!S.loop || S.play === 'harmo') { TR.done = true; at(tEnd, () => { if (S.play === 'rhythm') rhythmClose(); tStop(); }); }
+      const stop = !S.loop || S.play === 'harmo';
+      if (stop) TR.done = true;
       else {
         TR.ci = 0;
-        if (S.rndKey && S.play !== 'harmo') { S.tonic = pickTonic(); rebuild(false); TR.L = tList(); at(tEnd, () => { fillSelects(); drawStats(); }); }
+        if (S.rndKey && S.play !== 'harmo') { TR.L = nextRound(); TR.ton = nextTon(); }
       }
+      if (rhythm) { const tour = TR.tour; TR.tour = { ...zero(), ton: TR.ton, bpm: S.bpm }; at(tEnd + 0.3 + lag(), () => closeTour(tour)); }
+      if (stop) at(tEnd + (rhythm ? 0.32 + lag() : 0), () => tStop());
     } else TR.ci = i + 1;
   }
 }
-function onChordStart(i, t) {
+function onChordStart(i, L, tonic) {
+  // Nouveau tour dans une nouvelle tonalité : l'affichage bascule ici, quand l'accord commence vraiment.
+  if (S.play !== 'harmo' && L !== R) { R = L; S.tonic = tonic; S.nt = null; fillSelects(); drawStats(); }
   S.idx = i; S.pv = null;
   if (S.play === 'listen' || S.play === 'harmo') S.msg = '';
-  if (S.play === 'rhythm') rhythmStart(i, t);
+  if (S.play === 'rhythm') { CARRY.clear(); held().forEach(m => CARRY.add(m)); if (S.msg.startsWith('Décompte')) S.msg = ''; }
   render(true);
 }
 
 // ---------- validation : Jouer ----------
 function check() {
   if (S.play !== 'practice' || S.lock || !R.length) return;
-  const it = R[S.idx], H = held();
-  if (S.wait) { if (!H.size) S.wait = false; return; }
-  if (!H.size) { S.tried = false; S.msg = ''; S.fbk = ''; drawStatus(); return; }
-  const need = req(it), got = S.strict ? H : new Set([...H].map(mod12));
-  const miss = [...need].filter(x => !got.has(x)), extra = [...got].filter(x => !need.has(x));
-  const nameOf = x => S.strict ? labm(x, it) : pcn(it, x);
-  if (!miss.length && !extra.length) {
-    S.ok++; S.streak++; S.lock = true; S.reveal = true; S.msg = 'Juste.'; S.fbk = 'ok';
-    stat(kP(), true, performance.now() - S.tShown); render(false);
-    setTimeout(() => {
-      S.lock = false; S.reveal = false; S.msg = ''; S.fbk = ''; LATCH.clear(); S.tried = false; S.wait = held().size > 0;
-      if (S.idx >= R.length - 1) {
-        if (S.rndKey) { S.tonic = pickTonic(); rebuild(true); fillSelects(); S.msg = `Tour terminé. Nouvelle tonalité : ${tname(S.tonic)} ${modeLow()}.`; }
-        else if (S.loop) { S.idx = 0; S.msg = 'Tour terminé, on recommence.'; }
-        else S.msg = 'Progression terminée. Bravo.';
-      } else S.idx++;
-      S.tShown = performance.now(); render(true); drawStats();
-    }, 750);
+  const it = R[S.idx], H = held(), J = judge(it, H, jo());
+  const nameOf = x => S.valid === 'exact' ? labm(x, it) : pcn(it, x), names = a => a.map(nameOf).join(', ');
+  if (!S.fresh) { S.fbk = ''; S.msg = J.ok ? 'Mêmes touches : rejoue au moins une note.' : ''; drawStatus(); return; }
+  if (!H.size) { S.tried = false; S.msg = ''; S.fbk = ''; S.sub = ''; drawStatus(); return; }
+  if (J.ok) {
+    const now = performance.now(), g = legato(S.prevPlayed, it, CARRY, jo());
+    if (g.common) stat(kL(), g.kept === g.common);
+    S.leg = g.common ? `legato : ${g.kept} note${g.kept > 1 ? 's' : ''} commune${g.kept > 1 ? 's' : ''} tenue${g.kept > 1 ? 's' : ''} sur ${g.common}` : '';
+    stat(kP(), !S.missed, now - S.tShown);
+    S.ok++; S.streak = S.missed ? 0 : S.streak + 1; S.lock = true; S.reveal = true; S.msg = 'Juste.'; S.fbk = 'ok'; S.played = J.played; S.okAt = now; feel(it);
+    render(false); ADV = setTimeout(advance, S.sub ? 1300 : 750);
     return;
   }
-  if (extra.length) {
-    if (!S.tried) { S.err++; S.streak = 0; S.tried = true; stat(kP(), false); drawStats(); }
+  if (J.extra.length) {
+    if (!S.tried) { S.err++; S.streak = 0; S.tried = true; S.missed = true; }
     S.fbk = 'bad';
-    S.msg = showT() ? 'En trop : ' + extra.map(nameOf).join(', ') + (miss.length ? ' · il manque : ' + miss.map(nameOf).join(', ') : '') : (S.strict ? 'Pas les bonnes touches.' : "Une note n'appartient pas à l'accord.");
-  } else { S.fbk = ''; S.msg = showT() ? 'Il manque : ' + miss.map(nameOf).join(', ') : 'Encore ' + miss.length + ' note' + (miss.length > 1 ? 's' : '') + '.'; }
+    S.msg = showT() ? 'En trop : ' + names(J.extra) + (J.miss.length ? ' · il manque : ' + names(J.miss) : '') : (S.valid === 'exact' ? 'Pas les bonnes touches.' : "Une note n'appartient pas à l'accord.");
+  } else if (J.miss.length) { S.fbk = ''; S.msg = showT() ? 'Il manque : ' + names(J.miss) : 'Encore ' + J.miss.length + ' note' + (J.miss.length > 1 ? 's' : '') + '.'; }
+  else if (!J.shape) {
+    const p = partOf(it, S.hands); S.fbk = '';
+    S.msg = 'Bonnes notes, autre position demandée' + (showT() ? ' : ' + [p.rh.length ? pcn(it, mod12(p.rh[0])) + ' en bas à droite' : '', p.lh.length ? pcn(it, mod12(p.lh[0])) + ' en bas à gauche' : ''].filter(Boolean).join(', ') : '') + '.';
+  } else { S.fbk = ''; S.msg = 'Relâche : ' + J.stale.map(m => noOct(labm(m, it))).join(', ') + '.'; }
   drawStatus();
+}
+// Legato et toucher de l'accord réussi.
+function feel(it) {
+  const nr = partOf(it, S.hands).rh.length, pl = [...S.played].sort((a, b) => a - b);
+  const hit = pl.map((m, i) => ({ m, ...HITS.get(m), hand: i >= pl.length - nr ? 'rh' : 'lh' })).filter(x => x.v);
+  S.sub = [S.leg, ...(hit.length > 1 ? CO.touch(hit) : [])].filter(Boolean).join(' · ');
+}
+// Accord suivant : après une courte pause, ou tout de suite si le joueur enchaîne déjà.
+function advance() {
+  if (!S.lock) return;
+  LATCH.clear(); const H = held(), played = S.played.filter(m => H.has(m));
+  S.msg = ''; S.fbk = ''; let msg = '';
+  if (S.idx >= R.length - 1) {
+    if (S.rndKey) { S.tonic = nextTon(); rebuild(true); fillSelects(); msg = `Tour terminé. Nouvelle tonalité : ${tname(S.tonic)} ${modeLow()}.`; }
+    else if (S.loop) { S.idx = 0; msg = 'Tour terminé, on recommence.'; }
+    else msg = 'Progression terminée. Bravo.';
+  } else S.idx++;
+  attempt(played); S.msg = msg; render(true); drawStats();
 }
 
 // ---------- validation : En rythme ----------
-function rhythmStart(i, t) {
-  const g = S.rg;
-  if (g.cur !== null && !g.done) grade('miss');
-  if (i === 0 && g.started) { const r = g.tour; g.last = `Dernier tour : ${r.on} à temps, ${r.late} en retard, ${r.early} en avance, ${r.miss} manqué${r.miss > 1 ? 's' : ''}`; g.tour = zero(); drawStats(); }
-  if (!g.started) S.msg = '';
-  g.started = true; g.cur = i; g.done = false; g.t0 = t + AU.latency() + S.lat / 1000; g.dur = chordBeats(R[i]) * 60 / S.bpm;
-  checkRhythm();
+const lag = () => AU.latency() + S.lat / 1000;
+const rValid = () => S.valid === 'exact' ? 'exact' : 'notes';
+function expect(it, steps, t, spb) {
+  const dur = (a, n) => { let s = 0; for (let x = a; x < a + n; x++) s += stepDur(x, spb); return s; }, tour = TR.tour;
+  EV = EV.filter(e => e.t > AU.now() - 1);
+  for (const e of expected(it, steps, VO(), { hands: S.hands, valid: rValid(), scope: S.scope, dur, t0: t + lag() })) {
+    e.tour = tour; EV.push(e);
+    at(e.t + e.win + 0.03, () => { if (!e.done) { e.done = true; gradeEv(e, 'miss'); } });
+  }
 }
-function rhythmClose() { const g = S.rg; if (g.cur !== null && !g.done) grade('miss'); const r = g.tour; g.last = `Dernier tour : ${r.on} à temps, ${r.late} en retard, ${r.early} en avance, ${r.miss} manqués`; drawStats(); }
-function grade(k, off) {
-  const g = S.rg; g.done = true; g.tour[k]++; g.tot[k]++;
-  stat(kR(), k === 'on');
+function rhythmHit(m, t) {
+  if (S.play !== 'rhythm' || !TR.on || !EV.length || t < EV[0].t - EV[0].win) return;
+  const h = matchHit(EV, m, t, rValid());
+  if (h.ev) gradeEv(h.ev, gradeOf(h.off, Math.min(tolOf(TR.bpm), h.ev.win)), h.off * 1000);
+  else if (h.extra && S.scope === 'full') { TR.tour.x++; S.rg.tot.x++; S.fbk = 'bad'; S.msg = 'Note en trop.'; drawStatus(); }
+}
+function gradeEv(e, k, off) {
+  e.tour[k]++; S.rg.tot[k]++; stat(kR(e.tour.ton), k === 'on');
   S.fbk = k === 'on' ? 'ok' : 'bad';
-  S.msg = { on: 'À temps', late: 'En retard', early: 'En avance', miss: 'Manqué' }[k] + (off !== undefined ? ` (${off > 0 ? '+' : ''}${Math.round(off)} ms)` : '') + '.';
+  S.msg = `${e.hand === 'rh' ? 'Main droite' : 'Main gauche'}, temps ${beatName(e.k)} : ` + { on: 'à temps', late: 'en retard', early: 'en avance', miss: 'manqué' }[k] + (off !== undefined ? ` (${off > 0 ? '+' : ''}${Math.round(off)} ms)` : '') + '.';
   drawStatus();
 }
-function checkRhythm() {
-  const g = S.rg;
-  if (S.play !== 'rhythm' || !TR.on || g.cur === null || g.done) return;
-  const it = R[g.cur], H = held();
-  if (!H.size || !matches(it, H)) return;
-  const last = Math.max(...[...H].map(m => ONSET.get(m) ?? 0)), off = (last - g.t0) * 1000, tol = Math.max(60, Math.min(120, 60000 / S.bpm * 0.12));
-  if (off < -g.dur * 500) { grade('on'); S.msg = 'Tenu depuis l\'accord précédent : compté à temps.'; drawStatus(); return; }
-  grade(Math.abs(off) <= tol ? 'on' : off < 0 ? 'early' : 'late', off);
+function closeTour(t) {
+  const n = t.on + t.late + t.early + t.miss; if (!n) return;
+  let up = '';
+  if (CO.isClean(t)) { const k = kR(t.ton); STATS[k] = { ...STATS[k], bpm: Math.max(STATS[k].bpm || 0, t.bpm) }; store.set('cadran.stats', STATS); }
+  if (S.ramp) {
+    const l = CO.ladder(S.ladder, S.bpm, t); S.ladder = { good: l.good, bad: l.bad };
+    if (l.bpm !== S.bpm) { up = l.bpm > S.bpm ? ` Trois tours propres : on passe à ${l.bpm} BPM.` : ` On redescend à ${l.bpm} BPM pour nettoyer.`; S.bpm = l.bpm; writeCtl('bpm'); }
+  }
+  S.rg.last = `Dernier tour : ${t.on} à temps sur ${n}.${up}`;
+  drawStatus(); drawStats(); saveSet();
 }
-function onInput() { drawPiano(false); if (S.play === 'practice') check(); else if (S.play === 'rhythm') checkRhythm(); }
+function onInput() { drawPiano(false); if (S.play === 'practice') check(); }
+// Point d'entrée unique des notes jouées. ms : horodatage performance.now ; vel : 0 si l'appareil n'en donne pas.
+function noteOn(m, set, ms, vel = 0) {
+  if (S.lock) {
+    // Dernier doigt du même accord (note doublée aux deux mains, par exemple) : il ne lance pas le suivant.
+    if (ms - S.okAt < 250) {
+      set.add(m); HITS.set(m, { t: ms / 1000, v: vel });
+      const it = R[S.idx], k = S.valid === 'exact' ? x => x : mod12, p = partOf(it, S.hands);
+      if ([...p.lh, ...p.rh].some(x => k(x) === k(m))) { S.played = [...S.played, m]; feel(it); }
+      drawPiano(false); drawStatus(); return;
+    }
+    advance();
+  }
+  set.add(m); CARRY.delete(m); HITS.set(m, { t: ms / 1000, v: vel }); S.fresh = true;
+  rhythmHit(m, AU.now() - Math.max(0, performance.now() - ms) / 1000);
+  techOn(m, ms / 1000, vel);
+  onInput();
+}
+function noteOff(m, set) { set.delete(m); if (!held().has(m)) CARRY.delete(m); onInput(); }
 
 // ---------- MIDI ----------
 function midiMsg(e) {
   const [st, n, vel] = e.data, c = st & 0xf0;
   if (c === 0xb0 && n === 64) { S.pedal = vel >= 64; midiStatus(); return; }
+  if (c === 0xb0 && (n === 120 || n === 123)) { MID.clear(); onInput(); return; }
   if (c === 0x90 && vel > 0) {
-    MID.add(n); ONSET.set(n, AU.now() - Math.max(0, (performance.now() - e.timeStamp) / 1000));
     if (S.echo) { AU.ensure(); AU.tone(n, AU.now() + 0.005, 1.2, 0.04 + vel / 127 * 0.22, null, S.sound); }
-  } else if (c === 0x80 || (c === 0x90 && vel === 0)) MID.delete(n);
-  else return;
-  onInput();
+    noteOn(n, MID, e.timeStamp || performance.now(), vel);
+  } else if (c === 0x80 || c === 0x90) noteOff(n, MID);
 }
 function midiStatus() {
   if (!MIDIA) return;
@@ -566,17 +773,18 @@ function midiStatus() {
 function bindMidi() { MIDIA.inputs.forEach(inp => { inp.onmidimessage = midiMsg; }); midiStatus(); }
 async function initMidi() {
   if (!navigator.requestMIDIAccess) { $('midiSt').textContent = "Ce navigateur ne gère pas le MIDI (Safari et iPhone notamment). Utilise Chrome ou Edge sur ordinateur, ou le clavier d'ordinateur."; return; }
-  try { MIDIA = await navigator.requestMIDIAccess(); bindMidi(); MIDIA.onstatechange = bindMidi; }
+  try { MIDIA = await navigator.requestMIDIAccess(); bindMidi(); MIDIA.onstatechange = () => { MID.clear(); bindMidi(); onInput(); }; store.set('cadran.midi', 1); }
   catch (e) { $('midiSt').textContent = "Accès MIDI refusé ici (l'aperçu bloque probablement le MIDI). Ouvre la version GitHub Pages, ou utilise le clavier d'ordinateur."; }
 }
 
 // ---------- modes ----------
 function setPlayMode(m) {
   if (!PLAY.includes(m)) m = 'listen';
-  tStop(true);
-  Object.assign(S, { play: m, msg: '', fbk: '', tried: false, pv: null, reveal: false, lock: false, ok: 0, err: 0, streak: 0, horig: false });
-  LATCH.clear(); S.wait = held().size > 0;
-  if (m === 'ear') { buildEar(); pickEar(); }
+  tStop(true); if (S.tk?.bus) techPlay();
+  Object.assign(S, { play: m, ladder: { good: 0, bad: 0 }, msg: '', fbk: '', tried: false, pv: null, reveal: false, lock: false, ok: 0, err: 0, streak: 0, horig: false });
+  LATCH.clear(); attempt([]);
+  if (m === 'ear') { S.ear.cnt = 0; buildEar(); }
+  if (m === 'tech') buildTech();
   if (m === 'harmo') newMelody();
   if (m === 'rhythm') { S.rg.tot = zero(); S.rg.last = ''; }
   S.tShown = performance.now();
@@ -585,14 +793,14 @@ function setPlayMode(m) {
 function updateButtons() {
   const m = S.play, pl = playing();
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
-  $('play').textContent = { listen: pl ? 'Pause' : 'Lecture', practice: "Écouter l'accord", rhythm: pl ? 'Arrêter' : 'Démarrer', ear: 'Réécouter', harmo: pl && !S.horig ? 'Arrêter' : 'Écouter ton harmonisation' }[m];
+  $('play').textContent = { listen: pl ? 'Pause' : 'Lecture', practice: "Écouter l'accord", rhythm: pl ? 'Arrêter' : 'Démarrer', tech: S.tk?.bus ? 'Arrêter' : 'Écouter', ear: 'Réécouter', harmo: pl && !S.horig ? 'Arrêter' : 'Écouter ton harmonisation' }[m];
   $('play').disabled = m === 'harmo' && !pl && S.hans.some(x => !x);
   $('again').textContent = m === 'ear' ? 'Question suivante' : m === 'harmo' ? 'Rejouer la note' : 'Réécouter';
-  $('again').hidden = m === 'rhythm' || m === 'practice';
-  $('clear').hidden = !(m === 'practice' || m === 'harmo');
-  $('clear').textContent = m === 'harmo' ? 'Nouvelle mélodie' : 'Effacer mes notes';
+  $('again').hidden = ['rhythm', 'practice', 'tech'].includes(m);
+  $('clear').hidden = !['practice', 'harmo', 'tech'].includes(m);
+  $('clear').textContent = m === 'harmo' ? 'Nouvelle mélodie' : m === 'tech' ? 'Recommencer' : 'Effacer mes notes';
   $('alt').hidden = m !== 'harmo'; $('alt').textContent = pl && S.horig ? 'Arrêter' : "Écouter l'original";
-  $('prev').hidden = $('next').hidden = m === 'ear';
+  $('prev').hidden = $('next').hidden = m === 'ear' || m === 'tech';
   document.querySelectorAll('[data-for]').forEach(e => { e.hidden = !e.dataset.for.split(' ').includes(m); });
 }
 function goto(i) {
@@ -600,7 +808,7 @@ function goto(i) {
   if (i >= n) i = S.loop ? 0 : n - 1;
   if (i < 0) i = S.loop ? n - 1 : 0;
   S.idx = i;
-  if (S.play === 'practice') { LATCH.clear(); S.wait = held().size > 0; S.tried = false; S.msg = ''; S.fbk = ''; S.tShown = performance.now(); }
+  if (S.play === 'practice') { LATCH.clear(); attempt([]); S.msg = ''; S.fbk = ''; }
   if (S.play === 'harmo') { S.msg = ''; S.fbk = ''; render(true); playMel(); return; }
   if (playing()) { tStart(false); return; }
   render(true);
@@ -614,6 +822,7 @@ function pickNode(d, inn) {
   }
   if (S.play === 'ear') { earAnswer(d, inn); return; }
   if (S.play === 'harmo') { harmoAnswer(d, inn); return; }
+  if (S.play === 'tech') { if (!inn) playItem(voiceOne(defChord(d), null)); return; }
   const n = R.length, want = c => c.d === d && (c.f === 'X') === inn;
   for (let k = 1; k <= n; k++) { const j = (S.idx + k) % n; if (want(R[j])) { goto(j); return; } }
   const base = inn ? null : defChord(d); if (!base) return;
@@ -635,10 +844,9 @@ function endBuild(save) {
   } else S.prog = S.prevProg && allP().some(p => p.id === S.prevProg) ? S.prevProg : firstOf(S.mode).id;
   S.build = false; DRAFT = null; rebuild(!save); renderAll();
 }
-function applyPreset(id) {
-  const p = PRESETS.find(x => x.id === id); if (!p) return;
+function applyPreset(id) { const p = PRESETS.find(x => x.id === id); if (p) applySet(p.s); }
+function applySet({ play, ...rest }) {
   if (S.build) { S.build = false; DRAFT = null; }
-  const { play, ...rest } = p.s;
   Object.assign(S, rest);
   if (rest.mode && !rest.prog) S.prog = firstOf(S.mode).id;
   if (!allP().some(x => x.id === S.prog && x.mode === S.mode)) S.prog = firstOf(S.mode).id;
@@ -647,11 +855,55 @@ function applyPreset(id) {
   if (S.play === 'ear') earPlay();
 }
 
+// ---------- réglages gardés d'une visite à l'autre ----------
+let SV = null;
+const settings = () => Object.fromEntries(Object.keys(S0).map(k => [k, S[k]]));
+function saveSet() { if (S.sess || S.build) return; clearTimeout(SV); SV = setTimeout(() => { if (!S.sess && !S.build) store.set('cadran.settings', settings()); }, 300); }
+// Ne garde que des valeurs du bon type et réellement proposées par l'interface.
+function sane(src) {
+  const o = {};
+  for (const k of Object.keys(S0)) {
+    const v = src[k]; if (typeof v !== typeof S0[k] || (typeof v === 'number' && !Number.isFinite(v))) continue;
+    const e = CT[k] === 's' || k === 'beats' ? $(k) : null; if (e && ![...e.options].some(x => x.value === String(v))) continue;
+    o[k] = k === 'bpm' ? Math.min(180, Math.max(40, Math.round(v))) : k === 'lat' ? Math.min(150, Math.max(-150, v)) : v;
+  }
+  if (!CO.isMode(o.mode)) delete o.mode;
+  if (!(Number.isInteger(o.tonic) && o.tonic >= 0 && o.tonic < 12)) delete o.tonic;
+  return o;
+}
+
+// ---------- séance guidée ----------
+let SI = null;
+const mmss = x => Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0');
+function startSession() {
+  if (S.build) return;
+  const plan = CO.planSession({ stats: STATS, days: DAYS, progs: allP(), levels: LV, mode: S.mode, tonic: S.tonic, now: Date.now() });
+  S.sess = { plan, i: -1, left: 0, n: 0, ok: 0, saved: S.sess ? S.sess.saved : settings() };
+  clearInterval(SI); SI = setInterval(() => { if (!S.sess || document.hidden || S.sess.left <= 0) return; S.sess.left--; drawSess(); }, 1000);
+  closeDrawer(); nextBlock();
+}
+function nextBlock() {
+  const x = S.sess; x.i++;
+  if (x.i >= x.plan.length) { endSession(); return; }
+  x.left = x.plan[x.i].min * 60; applySet(x.plan[x.i].s);
+}
+function endSession() {
+  const { n, ok, saved } = S.sess; clearInterval(SI); S.sess = null;
+  applySet({ ...saved, play: 'listen' }); S.idx = Math.min(saved.idx, R.length - 1);
+  S.msg = n ? `Séance terminée : ${n} réponse${n > 1 ? 's' : ''}, ${Math.round(ok / n * 100)} % réussies.` : 'Séance arrêtée.';
+  render(true);
+}
+function drawSess() {
+  const x = S.sess, b = x && x.plan[x.i]; $('sess').hidden = !b; if (!b) return;
+  $('sessT').textContent = `Séance ${x.i + 1}/${x.plan.length} · ${b.nm} · ${x.left > 0 ? mmss(x.left) : 'temps écoulé'}`;
+  $('sessN').textContent = x.i === x.plan.length - 1 ? 'Terminer' : 'Étape suivante';
+}
+
 // ---------- présentation ----------
 const INTRO = [
   ['Le cadran', "Les sept degrés de la tonalité sont placés comme sur une horloge. L'aiguille suit la progression, les couleurs donnent la fonction (repos, départ, tension), et les accords hors gamme sont sur l'anneau intérieur."],
-  ['Le clavier', "Bleu : main gauche, vert : main droite, chiffres : doigts. La ligne « Depuis l'accord d'avant » montre les notes qui restent et celles qui bougent : c'est le cœur de l'enchaînement."],
-  ['Cinq façons de travailler', "Écouter pour découvrir, Jouer pour valider au clavier (MIDI, ordinateur ou clic), En rythme sur le métronome, Oreille pour reconnaître les degrés, Harmoniser pour mettre des accords sous une mélodie. Tout se règle dans le menu « Réglages » en haut à droite, qui se replie quand tu as fini."]
+  ['Le clavier', "Bleu : main gauche, vert : main droite, chiffres : doigts. Les contours pointillés annoncent l'accord suivant. La ligne « Mouvement » montre les notes qui restent et celles qui bougent : c'est le cœur de l'enchaînement."],
+  ['Six façons de travailler', "Écouter pour découvrir, Jouer pour valider au clavier (MIDI, ordinateur ou clic), En rythme sur le métronome, Technique pour les gammes et arpèges, Oreille pour reconnaître les degrés, Harmoniser pour mettre des accords sous une mélodie. Pas d'idée ? Lance la séance guidée de 15 minutes. Tout se règle dans le menu « Réglages » en haut à droite, qui se replie quand tu as fini."]
 ];
 let introI = 0;
 function showIntro(i) {
@@ -663,8 +915,8 @@ function showIntro(i) {
 function closeIntro() { $('intro').hidden = true; store.set('cadran.intro', 1); }
 
 // ---------- contrôles ----------
-const CT = { bpm: 'n', beats: 'n', lat: 'n', metro: 'c', countin: 'c', arp: 'c', loop: 'c', eighths: 'c', swing: 'c', names: 'c', rndKey: 'c', weak: 'c', acc: 'c', earCad: 'c', echo: 'c',
-  rhr: 's', sound: 's', voicing: 's', inv: 's', lh: 's', help: 's', earPool: 's', sol: 'b', strict: 'b' };
+const CT = { bpm: 'n', beats: 'n', lat: 'n', metro: 'c', countin: 'c', arp: 'c', loop: 'c', eighths: 'c', swing: 'c', names: 'c', rndKey: 'c', weak: 'c', acc: 'c', earCad: 'c', echo: 'c', ahead: 'c', staff: 'c', ramp: 'c', earMove: 'c', earInv: 'c',
+  rhr: 's', sound: 's', voicing: 's', inv: 's', lh: 's', help: 's', earPool: 's', earLen: 's', valid: 's', hands: 's', scope: 's', exo: 's', oct: 's', sol: 'b' };
 const readCtl = k => { const e = $(k), t = CT[k]; return t === 'c' ? e.checked : t === 'n' ? +e.value : t === 'b' ? e.value === '1' : e.value; };
 function writeCtl(k) {
   const e = $(k), t = CT[k], v = S[k];
@@ -674,17 +926,24 @@ function writeCtl(k) {
 }
 const syncControls = () => Object.keys(CT).forEach(writeCtl);
 function onCtl(k) {
-  if (k === 'bpm') { $('bpmv').textContent = S.bpm; drawSum(); }
+  if (k === 'bpm') { $('bpmv').textContent = S.bpm; S.ladder = { good: 0, bad: 0 }; drawSum(); drawStatus(); }
   if (k === 'lat') $('latv').textContent = S.lat;
   if (['voicing', 'inv', 'lh'].includes(k)) { rebuild(false); render(true); if (playing()) tStart(false); else if (S.play === 'listen') playItem(view()); }
   if (k === 'sol') { cfg.sol = S.sol; renderAll(); }
-  if (k === 'help' || k === 'loop') render(true);
+  if (['help', 'loop', 'ahead', 'staff', 'ramp', 'rndKey'].includes(k)) render(true);
   if (k === 'names') drawPiano(false);
-  if (k === 'strict') onInput();
-  if (k === 'earPool' && S.play === 'ear') { buildEar(); earNext(); }
+  if (k === 'hands' || k === 'valid') { const pl = playing(); S.ladder = { good: 0, bad: 0 }; if (S.play === 'tech') buildTech(); else attempt([]); S.msg = ''; S.fbk = ''; render(true); drawStats(); if (pl) tStart(false); }
+  if (k === 'scope' && playing()) tStart(false);
+  if (k === 'exo' || k === 'oct') { if (S.tk?.bus) techPlay(); buildTech(); S.msg = ''; S.sub = ''; S.fbk = ''; render(true); drawStats(); }
+  if (['earPool', 'earLen', 'earInv'].includes(k) && S.play === 'ear') { buildEar(); render(true); earPlay(); }
+  if (k === 'earMove') render(true);
+  saveSet();
 }
 for (const k of Object.keys(CT)) $(k).addEventListener(CT[k] === 'n' && k !== 'beats' ? 'input' : 'change', () => { S[k] = readCtl(k); onCtl(k); });
 
+$('sessBtn').addEventListener('click', startSession);
+$('sessN').addEventListener('click', nextBlock);
+$('sessX').addEventListener('click', endSession);
 $('mode').addEventListener('change', e => { S.mode = e.target.value; if (S.build) { S.build = false; DRAFT = null; } S.prog = firstOf(S.mode).id; S.del = null; tStop(); rebuild(true); renderAll(); if (S.play === 'ear') earPlay(); });
 $('ton').addEventListener('change', e => { S.tonic = +e.target.value; rebuild(false); renderAll(); if (playing()) tStart(false); else if (S.play === 'ear') earPlay(); });
 $('rnd').addEventListener('click', () => { S.tonic = pickTonic(); rebuild(false); renderAll(); if (playing()) tStart(false); else if (S.play === 'listen') playItem(view()); else if (S.play === 'ear') earPlay(); else if (S.play === 'harmo') playMel(); });
@@ -717,22 +976,28 @@ $('about').addEventListener('change', e => {
 });
 $('about').addEventListener('input', e => { if (e.target.id === 'bname' && DRAFT) DRAFT.nm = e.target.value; });
 $('stats').addEventListener('click', e => {
+  if (e.target.id === 'sSess') { startSession(); return; }
+  if (e.target.id === 'sExp') { exportAll(); return; }
   if (e.target.id !== 'sReset') return;
   if (!S.sdel) { S.sdel = true; drawStats(); return; }
-  STATS = {}; store.set('cadran.stats', STATS); S.sdel = false; drawStats();
+  STATS = {}; DAYS = {}; store.set('cadran.stats', STATS); store.set('cadran.days', DAYS); S.sdel = false; drawStats();
 });
+$('stats').addEventListener('change', e => { if (e.target.id === 'sImp' && e.target.files[0]) e.target.files[0].text().then(t => { const m = importAll(t); renderAll(); $('sMsg').textContent = m; }); });
 $('chips').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) goto(+b.dataset.i); });
 $('nodes').addEventListener('click', e => { const g = e.target.closest('[data-d]'); if (g) pickNode(+g.dataset.d, g.dataset.in === '1'); });
 $('nodes').addEventListener('keydown', e => { const g = e.target.closest('[data-d]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); pickNode(+g.dataset.d, g.dataset.in === '1'); } });
 $('piano').addEventListener('pointerdown', e => {
   const r = e.target.closest('[data-m]'); if (!r) return;
   const m = +r.dataset.m; playNote(m);
-  if ((S.play === 'practice' || S.play === 'rhythm') && !S.lock) { if (LATCH.has(m)) LATCH.delete(m); else { LATCH.add(m); ONSET.set(m, AU.now()); } S.wait = false; onInput(); }
+  const now = performance.now();
+  if (S.play === 'practice') { if (LATCH.has(m) && !S.lock) noteOff(m, LATCH); else noteOn(m, LATCH, now); }
+  else if (S.play === 'rhythm' || S.play === 'tech') noteOn(m, new Set(), now);
 });
 $('play').addEventListener('click', () => {
   const m = S.play;
   if (m === 'practice') { playItem(R[S.idx]); return; }
   if (m === 'ear') { earPlay(); return; }
+  if (m === 'tech') { techPlay(); return; }
   if (m === 'harmo') { if (playing() && !S.horig) tStop(); else { S.horig = false; tStart(false); } return; }
   if (playing()) tStop(); else tStart(true);
 });
@@ -742,7 +1007,8 @@ $('next').addEventListener('click', () => goto(S.idx + 1));
 $('again').addEventListener('click', () => { if (S.play === 'ear') earNext(); else if (S.play === 'harmo') playMel(); else playItem(view()); });
 $('clear').addEventListener('click', () => {
   if (S.play === 'harmo') { tStop(); newMelody(); S.msg = ''; S.fbk = ''; render(true); updateButtons(); playMel(); return; }
-  LATCH.clear(); S.wait = false; S.tried = false; S.msg = ''; S.fbk = ''; onInput(); drawStatus();
+  if (S.play === 'tech') { buildTech(); S.msg = ''; S.sub = ''; S.fbk = ''; render(true); return; }
+  LATCH.clear(); MID.clear(); KBH.clear(); KDOWN.clear(); attempt([]); S.msg = ''; S.fbk = ''; drawPiano(false); drawStatus();
 });
 $('midiBtn').addEventListener('click', initMidi);
 $('introBtn').addEventListener('click', () => showIntro(0));
@@ -753,14 +1019,15 @@ $('intro').addEventListener('keydown', e => { if (e.key === 'Escape') closeIntro
 const typing = t => t && t.closest && t.closest('select,input,textarea');
 document.addEventListener('keydown', e => {
   if (!$('intro').hidden || typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.code in KB) { if (e.repeat) return; e.preventDefault(); const m = 60 + KB[e.code]; KBH.add(m); ONSET.set(m, AU.now()); playNote(m); onInput(); return; }
+  if (e.code in KB) { if (e.repeat) return; e.preventDefault(); const m = 60 + 12 * KOCT + KB[e.code]; KDOWN.set(e.code, m); playNote(m); noteOn(m, KBH, performance.now()); return; }
+  if ((e.code === 'KeyZ' || e.code === 'KeyX') && !e.repeat) { KOCT = Math.max(-2, Math.min(1, KOCT + (e.code === 'KeyX' ? 1 : -1))); $('koct').textContent = 'Octave du clavier : C' + (4 + KOCT) + '.'; return; }
   if (e.target.closest && e.target.closest('button,.node')) return;
   if (e.key === ' ') { e.preventDefault(); $('play').click(); }
-  else if (e.key === 'ArrowRight' && S.play !== 'ear') goto(S.idx + 1);
-  else if (e.key === 'ArrowLeft' && S.play !== 'ear') goto(S.idx - 1);
+  else if (e.key === 'ArrowRight' && !['ear', 'tech'].includes(S.play)) goto(S.idx + 1);
+  else if (e.key === 'ArrowLeft' && !['ear', 'tech'].includes(S.play)) goto(S.idx - 1);
 });
-document.addEventListener('keyup', e => { if (e.code in KB) { KBH.delete(60 + KB[e.code]); onInput(); } });
-window.addEventListener('blur', () => { if (KBH.size) { KBH.clear(); onInput(); } });
+document.addEventListener('keyup', e => { if (KDOWN.has(e.code)) { const m = KDOWN.get(e.code); KDOWN.delete(e.code); noteOff(m, KBH); } });
+window.addEventListener('blur', () => { if (KBH.size) { KBH.forEach(m => CARRY.delete(m)); KBH.clear(); KDOWN.clear(); onInput(); } });
 const pianoRO = new ResizeObserver(() => { const b = $('pscroll'); if (b.clientWidth + 'x' + Math.max(90, b.clientHeight) !== lastW) drawPiano(true); });
 pianoRO.observe($('pscroll'));
 
@@ -789,10 +1056,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('drawer
 
 // ---------- démarrage ----------
 function start(d) {
-  const src = d && typeof d === 'object' ? d : {};
-  for (const k of Object.keys(S0)) if (k in src && typeof src[k] === typeof S0[k]) S[k] = src[k];
-  if (!MODES[S.mode]) S.mode = 'major';
-  if (!(S.tonic >= 0 && S.tonic < 12)) S.tonic = 0;
+  const src = d && typeof d === 'object' && Object.keys(d).length ? d : store.get('cadran.settings', null) || {};
+  Object.assign(S, sane(src));
   if (src.build && src.draft && validSteps(src.draft.st)) {
     DRAFT = { id: src.draft.id || null, nm: String(src.draft.nm || ''), st: normSteps(src.draft.st), mode: S.mode, lv: 'Mes progressions', why: '', tip: '', custom: 1 };
     S.build = true; S.prog = '__draft'; S.prevProg = src.prevProg || null;
@@ -802,6 +1067,7 @@ function start(d) {
   const pm = S.play; S.play = 'listen'; rebuild(false);
   S.idx = Math.min(Math.max(0, S.idx | 0), R.length - 1);
   setPlayMode(pm); renderAll();
+  if (store.get('cadran.midi', 0)) initMidi();
   if (!store.get('cadran.intro', 0)) showIntro(0);
 }
 window.claude?.hot?.snapshot?.(() => { const o = {}; for (const k of Object.keys(S0)) o[k] = S[k]; o.build = S.build; o.draft = DRAFT && { id: DRAFT.id, nm: DRAFT.nm, st: DRAFT.st }; o.prevProg = S.prevProg; return o; });

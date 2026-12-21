@@ -4,7 +4,7 @@ export const LV = ['Débutant', 'Intermédiaire', 'Couleurs', 'Avancé'];
 export const P = [
   // Majeur
   { id: 'pop', mode: 'major', lv: 'Débutant', nm: 'Progression pop', st: [[1,'maj'],[5,'maj'],[6,'min'],[4,'maj']],
-    why: "La progression la plus jouée de la pop. Chaque accord partage au moins une note avec le suivant : la main droite bouge à peine, et c'est ce qui rend l'enchaînement si fluide.",
+    why: "La progression la plus jouée de la pop. I et V partagent une note, vi et IV en partagent deux : la main droite bouge peu. Seul V → vi n'a aucune note commune, tous les doigts y montent ou descendent d'un cran.",
     tip: "Garde enfoncées les notes communes d'un accord à l'autre et ne déplace que les doigts qui doivent bouger." },
   { id: 'doowop', mode: 'major', lv: 'Débutant', nm: 'Années 50', st: [[1,'maj'],[6,'min'],[4,'maj'],[5,'maj']],
     why: "La tonique glisse vers son relatif mineur (deux notes en commun), puis IV prépare V, qui réclame le retour à I.",
@@ -141,7 +141,7 @@ export const PRESETS = [
   { id: 'jazz', nm: 'Jazz : sans fondamentale, swing', s: { mode: 'major', prog: 'turn', voicing: 'rootless', lh: 'oct', rhr: 'charl', eighths: true, swing: true, play: 'listen', help: 'all', bpm: 110 } },
   { id: 'blues', nm: 'Blues 12 mesures', s: { mode: 'blues', prog: 'blues12', voicing: 'close', lh: 'alt', rhr: 'pump', eighths: true, swing: true, play: 'listen', bpm: 96, beats: 4 } },
   { id: 'ear', nm: 'Oreille : degrés', s: { mode: 'major', prog: 'cad', play: 'ear', earPool: 'dia', earCad: true } },
-  { id: 'blind', nm: "Entraînement à l'aveugle", s: { play: 'practice', help: 'roman', rndKey: true, weak: true, strict: false } },
+  { id: 'blind', nm: "Entraînement à l'aveugle", s: { play: 'practice', help: 'roman', rndKey: true, weak: true, valid: 'notes' } },
   { id: 'rhythm', nm: 'En rythme, lent', s: { play: 'rhythm', bpm: 60, metro: true, countin: true, acc: false, help: 'all' } },
   { id: 'harmo', nm: 'Harmoniser une mélodie', s: { mode: 'major', prog: 'pop', play: 'harmo' } }
 ];

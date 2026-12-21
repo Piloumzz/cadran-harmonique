@@ -1,21 +1,24 @@
 # Cadran harmonique
 
-Application web pour apprendre les progressions d'accords au piano : un cadran façon horloge montre les degrés de la tonalité, un clavier affiche les notes, les renversements et les doigtés, et cinq modes font travailler l'œil, les doigts, le rythme et l'oreille.
+Application web pour apprendre les progressions d'accords au piano : un cadran façon horloge montre les degrés de la tonalité, un clavier affiche les notes, les renversements et les doigtés, et six modes font travailler l'œil, les doigts, le rythme et l'oreille.
 
 ## Fonctions
 
 - **8 modes** : majeur, mineur (avec sensible), mineur mélodique, dorien, phrygien, lydien, mixolydien, blues, dans les 12 tonalités, avec l'orthographe correcte des notes (dièses, bémols, doubles altérations).
 - **Plus de 40 progressions** en quatre niveaux : pop, cadences, ii – V – I, cycle des quintes, dominantes secondaires, emprunts, substitution tritonique, backdoor, modulations, extensions (9, 11, 13), dominantes altérées, blues 12 mesures et blues jazz.
-- **Cinq modes de travail** :
+- **Six modes de travail** :
   - *Écouter* : l'aiguille suit la progression, avec métronome, décompte et swing.
-  - *Jouer* : l'accord suivant n'arrive que quand les bonnes notes sont jouées, avec trois niveaux d'aide.
-  - *En rythme* : chaque accord est noté à temps, en retard, en avance ou manqué, avec compensation de latence.
-  - *Oreille* : l'app joue un accord, il faut retrouver le degré sur le cadran.
+  - *Jouer* : l'accord suivant n'arrive que quand les bonnes notes sont jouées. On peut garder les notes communes enfoncées (legato), travailler une seule main, et choisir l'exigence : notes, renversement ou position exacte.
+  - *En rythme* : chaque attaque du motif choisi (charleston, pompe, stride, basse alternée) est notée à temps, en retard, en avance ou manquée, avec compensation de latence. Tempo automatique au choix : + 4 BPM après 3 tours propres, retour en arrière en cas d'erreurs. La durée des notes n'est pas jugée.
+  - *Oreille* : l'app joue un accord ou un enchaînement de 2 à 4 accords, il faut retrouver les degrés sur le cadran. Tonalité et renversements peuvent varier.
   - *Harmoniser* : une mélodie est donnée, il faut choisir un accord qui contient chaque note.
+  - *Technique* : gammes et arpèges sur une ou deux octaves, avec doigtés, régularité et égalité du toucher.
+- **Séance guidée de 15 minutes** : échauffement, points faibles, nouveauté, oreille. Les réglages habituels reviennent à la fin.
+- **Lecture** : accord suivant affiché à l'avance, et portée en option (seule, si on veut lire sans aide).
 - **Voicings** : serré (renversement de départ au choix), shell, sans fondamentale (formes A/B), drop 2. Conduite des voix automatique et doigtés optimisés sur tout l'enchaînement.
 - **Rythmes** : main gauche en octave, quinte, basse/quinte, arpège ou stride, en noires ou en croches. Main droite tenue, en charleston ou en pompe.
-- **Saisie** : clavier MIDI (Chrome ou Edge), clavier d'ordinateur AZERTY, ou clic sur les touches. La pédale de sustain est ignorée pour la validation, et la vélocité est utilisée si tu fais sonner tes notes MIDI.
-- **Suivi** : réussite et temps de réaction par tonalité, précision rythmique, degrés reconnus à l'oreille. Le tirage au hasard peut favoriser les tonalités faibles.
+- **Saisie** : clavier MIDI (navigateur compatible Web MIDI, comme Chrome ou Edge), clavier d'ordinateur AZERTY (W et X changent d'octave), ou clic sur les touches. La pédale de sustain est ignorée pour la validation, et la vélocité est utilisée si tu fais sonner tes notes MIDI.
+- **Suivi** : accords justes du premier coup et temps de réaction par tonalité, notes communes tenues, précision rythmique et meilleur tempo propre, degrés reconnus à l'oreille, courbe sur 30 jours. Les résultats récents comptent, pas les anciens. Le tirage au hasard peut favoriser les tonalités faibles. Tout reste dans le navigateur ; un fichier permet de sauvegarder et de restaurer.
 - **Créateur de progressions** avec export et import en JSON, préréglages, notation C D E ou Do Ré Mi, présentation au premier lancement.
 
 ## Lancer en local
@@ -35,7 +38,7 @@ Node 20 ou plus, sans dépendance :
 npm test
 ```
 
-Les tests vérifient l'orthographe de tous les accords de toutes les progressions dans les 12 tonalités, les voicings (bonnes notes, pas de doublon, basse = fondamentale), la conduite des voix du ii – V – I, le renversement de départ, les doigtés et les motifs rythmiques.
+Les tests vérifient l'orthographe de tous les accords de toutes les progressions dans les 12 tonalités, les voicings (bonnes notes, pas de doublon, basse = fondamentale), la conduite des voix du ii – V – I, le renversement de départ, les doigtés, les motifs rythmiques, la validation du jeu, le tempo automatique, la séance guidée et les gammes.
 
 ## Déploiement sur GitHub Pages
 
@@ -54,6 +57,10 @@ js/theory.js        qualités d'accords, modes, orthographe, construction des ac
 js/voicing.js       voicings, conduite des voix, doigtés, motifs rythmiques
 js/audio.js         piano de synthèse, piano électrique, métronome
 js/data.js          progressions et préréglages
+js/judge.js         validation des notes, legato, rythme
+js/coach.js         statistiques, tempo automatique, séance guidée
+js/technique.js     gammes, arpèges, armures
+js/staff.js         dessin de la portée
 js/app.js           interface, modes de travail, transport, MIDI, statistiques
 tests/              tests node:test
 ```

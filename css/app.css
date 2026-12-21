@@ -33,7 +33,7 @@ textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,monospace}
 .leg b{color:var(--ink);font-weight:600}
 .leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;overflow:hidden;width:max-content;max-width:100%}
-.seg button{background:transparent;border:0;min-height:42px;padding:0 14px;cursor:pointer;font-weight:600;color:var(--mute)}
+.seg button{background:transparent;border:0;min-height:42px;padding:0 11px;cursor:pointer;font-weight:600;color:var(--mute)}
 .seg button[aria-pressed=true]{background:var(--T);color:#06110d}
 details{border-top:1px solid var(--line);padding-top:6px}
 summary{cursor:pointer;font-weight:600;min-height:34px;display:flex;align-items:center}
@@ -62,6 +62,10 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--T)}
 .toast{justify-self:start;border-radius:12px;padding:8px 14px;background:#161b24;border:1px solid var(--line);font-weight:600;display:grid;gap:2px;font-size:14px;max-width:100%;margin-top:6px}
 .toast.ok{border-color:var(--ok);background:#2a2410;color:var(--ok)}
 .toast.bad{border-color:var(--bad);background:#2a1216;color:#ffb3bb}
+.sess{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:14px;font-weight:600}
+.sess .link{min-height:32px}
+.leg i.nx{background:none;border:1.5px dashed #5fe3c2}
+#staffBox svg{display:block;max-width:100%;height:auto;margin-top:4px}
 .toast .score{font-weight:400;font-size:13px;color:var(--mute)}
 
 /* Barre de lecture */
@@ -116,7 +120,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--T)}
 .brow span{color:var(--mute);text-align:center}
 
 /* Progrès */
-#stats{display:grid;gap:14px}
+#stats,#statsBody{display:grid;gap:14px}
 .srow{display:grid;gap:6px}
 .srow h3{font:600 14px Inter,sans-serif;color:var(--mute)}
 .cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
@@ -128,3 +132,34 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--T)}
 .ibox{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;max-width:520px;width:100%;display:grid;gap:12px}
 .ibox h2{font-size:26px}
 .ibox p{margin:0}
+
+.curve{width:100%;height:auto;display:block}
+.curve text{font:12px Inter,sans-serif;fill:#8d97a7}
+.curve .v{fill:var(--ink);font-weight:600}
+.curve .pt:hover .d{r:6.5px}
+.dt{border:0;padding:0;font-size:13px;color:var(--mute)}
+.dt table{border-collapse:collapse}
+.dt td,.dt th{text-align:left;padding:3px 24px 3px 0;font-weight:400}
+.file{display:inline-flex;align-items:center;position:relative}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.file:focus-within{outline:2px solid var(--T);outline-offset:2px}
+
+/* Téléphone en paysage : accord, cadran et clavier sur un seul écran */
+@media (max-height:559px) and (min-width:600px) and (orientation:landscape){
+  body{height:100dvh;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto auto}
+  .stage{padding:8px 16px 0;grid-template-columns:minmax(0,1fr) auto;min-height:0}
+  .hud{overflow:auto;max-height:100%}
+  .gear{padding:0;width:44px;justify-content:center;gap:0;font-size:0}
+  #wheelBox{padding-right:56px}
+  #wheel{width:calc(100dvh - 180px)}
+  #fb{order:1;margin-top:0}
+  #rows{order:2}
+  #staffBox{order:3}
+  #name{font-size:40px}
+  #meta{margin-top:2px;font-size:13px}
+  .detail{font-size:13px}
+  .dock{padding:4px 16px;flex-wrap:nowrap}
+  .chips{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}
+  #pscroll{height:110px}
+  #pianoBox{padding-bottom:6px}
+}

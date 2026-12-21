@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cadran harmonique</title>
-<meta name="claude:search" content="Cadran harmonique interactif pour apprendre les progressions d'accords au piano, sur un seul écran : le cadran des degrés en haut, l'accord en cours à côté, le clavier avec notes et doigtés en bas, et tous les réglages dans un panneau déroulant. Huit modes dont le blues, piano de synthèse, métronome, swing, modes Jouer, En rythme, Oreille et Harmoniser qui valident ce que l'on joue au clavier MIDI ou d'ordinateur, suivi de progression et créateur de progressions. Aussi appelé roue des accords, chord wheel.">
+<meta name="claude:search" content="Cadran harmonique interactif pour apprendre les progressions d'accords au piano, sur un seul écran : le cadran des degrés en haut, l'accord en cours à côté, le clavier avec notes et doigtés en bas, et tous les réglages dans un panneau déroulant. Huit modes dont le blues, piano de synthèse, métronome, swing, modes Jouer, En rythme, Technique, Oreille et Harmoniser, séance guidée, lecture sur portée, qui valident ce que l'on joue au clavier MIDI ou d'ordinateur, suivi de progression et créateur de progressions. Aussi appelé roue des accords, chord wheel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
@@ -23,7 +23,7 @@
   <div class="dpane" data-pane="set" role="tabpanel" aria-labelledby="tab-set">
     <div class="grp">
       <div class="seg" id="modes" role="group" aria-label="Mode d'utilisation">
-        <button data-m="listen">Écouter</button><button data-m="practice">Jouer</button><button data-m="rhythm">En rythme</button><button data-m="ear">Oreille</button><button data-m="harmo">Harmoniser</button>
+        <button data-m="listen">Écouter</button><button data-m="practice">Jouer</button><button data-m="rhythm">En rythme</button><button data-m="tech">Technique</button><button data-m="ear">Oreille</button><button data-m="harmo">Harmoniser</button>
       </div>
       <div class="opt">
         <label>Mode <select id="mode"></select></label>
@@ -31,6 +31,7 @@
         <button class="btn" id="rnd">Au hasard</button>
         <label>Progression <select id="prog"></select></label>
         <label>Préréglage <select id="preset"></select></label>
+        <button class="btn" id="sessBtn">Séance guidée (15 min)</button>
       </div>
     </div>
     <details open><summary>Lecture</summary><div class="opt">
@@ -51,15 +52,25 @@
       <label>Main gauche <select id="lh"><option value="oct">Octave tenue</option><option value="fifth">Fondamentale + quinte</option><option value="alt">Basse / quinte alternées</option><option value="arp">Arpège 1-5-8-5</option><option value="stride">Stride simplifié</option></select></label>
       <label>Notation <select id="sol"><option value="0">C D E</option><option value="1">Do Ré Mi</option></select></label>
       <label><input type="checkbox" id="names" checked> Noms sur le clavier</label>
+      <label><input type="checkbox" id="ahead" checked> Annoncer l'accord suivant</label>
+      <label><input type="checkbox" id="staff"> Afficher la portée</label>
     </div></details>
     <details open><summary>Entraînement</summary><div class="opt">
-      <label data-for="practice rhythm">Aide <select id="help"><option value="all">Tout afficher</option><option value="name">Nom seul (pas de notes ni doigts)</option><option value="roman">Chiffre romain seul</option></select></label>
-      <label data-for="practice rhythm">Validation <select id="strict"><option value="0">Bonnes notes, n'importe quel renversement</option><option value="1">Touches exactes affichées</option></select></label>
-      <label data-for="listen practice rhythm"><input type="checkbox" id="rndKey"> Nouvelle tonalité à chaque tour</label>
+      <label data-for="tech">Exercice <select id="exo"><option value="scale">Gamme du mode</option><option value="harm">Gamme mineure harmonique</option><option value="arp">Arpège de tonique</option></select></label>
+      <label data-for="tech">Étendue <select id="oct"><option value="1">1 octave</option><option value="2">2 octaves</option></select></label>
+      <label data-for="practice rhythm tech">Mains <select id="hands"><option value="both">Les deux</option><option value="rh">Droite seule</option><option value="lh">Gauche seule</option></select></label>
+      <label data-for="practice rhythm tech">Aide <select id="help"><option value="all">Tout afficher</option><option value="name">Nom seul (pas de notes ni doigts)</option><option value="roman">Chiffre romain seul</option><option value="staff">Portée seule (lecture)</option></select></label>
+      <label data-for="practice rhythm">Validation <select id="valid"><option value="notes">Bonnes notes, n'importe quel renversement</option><option value="inv">Bon renversement, octave libre</option><option value="exact">Touches exactes affichées</option></select></label>
+      <label data-for="rhythm">Évaluer <select id="scope"><option value="full">Le motif complet</option><option value="first">Le premier temps seulement</option></select></label>
+      <label data-for="rhythm"><input type="checkbox" id="ramp" checked> Tempo progressif</label>
+      <label data-for="listen practice rhythm tech"><input type="checkbox" id="rndKey"> Nouvelle tonalité à chaque tour</label>
       <label><input type="checkbox" id="weak" checked> Priorité aux tonalités faibles</label>
       <label data-for="rhythm"><input type="checkbox" id="acc"> Accompagnement audible</label>
       <label data-for="rhythm">Compensation <input type="range" id="lat" min="-150" max="150" step="5" value="0"> <span id="latv">0</span> ms</label>
       <label data-for="ear">Questions <select id="earPool"><option value="dia">Les 7 accords du mode</option><option value="prog">Les accords de la progression</option></select></label>
+      <label data-for="ear">Longueur <select id="earLen"><option value="1">1 accord</option><option value="2">2 accords</option><option value="3">3 accords</option><option value="4">4 accords</option></select></label>
+      <label data-for="ear"><input type="checkbox" id="earMove" checked> Nouvelle tonalité toutes les 5 questions</label>
+      <label data-for="ear"><input type="checkbox" id="earInv" checked> Varier les renversements</label>
       <label data-for="ear"><input type="checkbox" id="earCad" checked> Jouer la tonique avant</label>
       <button class="btn" id="midiBtn">Connecter un clavier MIDI</button>
       <label><input type="checkbox" id="echo"> Faire sonner mes notes MIDI</label>
@@ -67,9 +78,9 @@
     </div></details>
     <div class="grp leg">
       <p class="hint"><b>Couleurs du cadran</b> <span><i style="background:var(--T)"></i>tonique</span> <span><i style="background:var(--S)"></i>sous-dominante</span> <span><i style="background:var(--D)"></i>dominante</span> <span><i style="background:var(--X)"></i>hors gamme (anneau intérieur)</span></p>
-      <p class="hint"><b>Clavier</b> <span><i style="background:#7aa8ff"></i>main gauche</span> <span><i style="background:#5fe3c2"></i>main droite</span> <span><i style="background:#ff8fd0"></i>mélodie</span> <span><i style="background:#ffd35c"></i>tes notes justes</span> <span><i style="background:#ff5d6c"></i>notes fausses</span> · chiffres = doigts, 1 pouce à 5 auriculaire</p>
+      <p class="hint"><b>Clavier</b> <span><i style="background:#7aa8ff"></i>main gauche</span> <span><i style="background:#5fe3c2"></i>main droite</span> <span><i style="background:#ff8fd0"></i>mélodie</span> <span><i style="background:#ffd35c"></i>tes notes justes</span> <span><i style="background:#ff5d6c"></i>notes fausses</span> <span><i class="nx"></i>accord suivant (trait plein : note à garder)</span> · chiffres = doigts, 1 pouce à 5 auriculaire</p>
     </div>
-    <p class="hint">Raccourcis : espace pour lecture/pause, flèches pour avancer ou reculer, Échap pour fermer ce panneau. Clavier d'ordinateur (AZERTY) : Q S D F G H J K L M pour les blanches à partir de C4, Z E T Y U O P pour les noires. Sur iPhone, coupe le mode silencieux pour avoir le son. <button class="link" id="introBtn">Revoir la présentation</button></p>
+    <p class="hint">Raccourcis : espace pour lecture/pause, flèches pour avancer ou reculer, Échap pour fermer ce panneau. Clavier d'ordinateur (AZERTY) : Q S D F G H J K L M pour les blanches à partir de C4, Z E T Y U O P pour les noires, W et X pour changer d'octave. <span id="koct"></span> Sur iPhone, coupe le mode silencieux pour avoir le son. <button class="link" id="introBtn">Revoir la présentation</button></p>
   </div>
 
   <div class="dpane" data-pane="prog" role="tabpanel" aria-labelledby="tab-prog" hidden>
@@ -91,8 +102,10 @@
 <main class="stage">
   <section class="hud" id="now" aria-label="Accord en cours">
     <button class="ctx" id="sum" aria-controls="drawer"></button>
+    <div class="sess" id="sess" hidden><span id="sessT"></span><button class="link" id="sessN"></button><button class="link" id="sessX">Arrêter</button></div>
     <div aria-live="polite"><div id="name" class="disp"></div><div id="meta"></div></div>
     <div class="detail" id="rows"></div>
+    <div id="staffBox" hidden></div>
     <div id="fb" class="toast" aria-live="polite" hidden></div>
   </section>
   <section id="wheelBox" aria-label="Cadran des accords">
