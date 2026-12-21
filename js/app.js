@@ -243,15 +243,10 @@ function moveText(p, v) {
   const mv = pairs.length ? ' · <em>bougent</em> ' + pairs.map(([f, t]) => `${labm(f, p)} → ${labm(t, v)} (${iv(t - f)})`).join(', ') : '';
   return k + mv;
 }
-function rowsHTML(v, prev, bassLine) {
-  const rows = [
-    ['Main gauche', v.lh.map((m, i) => `${labm(m, v)} (${v.lhf[i]})`).join(' · ') || '—'],
-    ['Main droite', v.rh.map((m, i) => `${labm(m, v)} (${v.rhf[i]})`).join(' · ')],
-    ['Position', posLabel(v, VO())]
-  ];
-  if (prev !== undefined) rows.push(["Depuis l'accord d'avant", moveText(prev, v)]);
-  if (bassLine) rows.push(['Basse', bassLine]);
-  return rows.map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
+function rowsHTML(v, prev) {
+  const rows = [['Position', posLabel(v, VO())]];
+  if (prev !== undefined) rows.push(['Mouvement', moveText(prev, v)]);
+  return rows.map(([a, b]) => `<div><span>${a}</span>${b}</div>`).join('');
 }
 const sep = '<span class="sep" aria-hidden="true">›</span>';
 function drawNow() {
@@ -261,7 +256,7 @@ function drawNow() {
     $('chips').innerHTML = '';
     $('name').textContent = a ? nmc(q) : '?'; $('name').style.color = a ? COL[q.f] : 'var(--ink)';
     $('meta').innerHTML = a ? `${q.rom} · <b style="color:${COL[q.f]}">${FNAME[q.f]}</b> · ${esc(q.role)}` : `Écoute, puis touche le degré sur le cadran (${esc(tname(S.tonic))} ${modeLow()}${S.earCad ? ', tonique jouée avant' : ''}).`;
-    $('rows').innerHTML = a ? rowsHTML(q) : `<div><span>Questions</span><span>${S.earPool === 'dia' ? 'les 7 accords du mode' : 'les accords de la progression'}</span></div>`;
+    $('rows').innerHTML = a ? rowsHTML(q) : `<div><span>Questions</span>${S.earPool === 'dia' ? 'les 7 accords du mode' : 'les accords de la progression'}</div>`;
     return;
   }
   if (m === 'harmo') {
@@ -269,22 +264,21 @@ function drawNow() {
     $('chips').innerHTML = R.map((c, j) => `<button class="chip${j === i ? ' on' : ''}${S.hans[j] ? ' done' : ''}" style="--c:${MELC}" data-i="${j}">${esc(MEL[j] != null ? noOct(labm(MEL[j], R[j])) : '')} · ${S.hans[j] ? esc(nmc(HV[j])) : '?'}</button>`).join(sep);
     $('name').textContent = a ? nmc(HV[i]) : '?'; $('name').style.color = a ? COL[HV[i].f] : 'var(--ink)';
     $('meta').innerHTML = `Mélodie : <b style="color:${MELC}">${esc(mn)}</b> · ` + (a ? `${HV[i].rom} · ${FNAME[HV[i].f]}` : 'choisis sur le cadran un accord qui contient cette note');
-    $('rows').innerHTML = a ? rowsHTML(HV[i], i > 0 && S.hans[i - 1] ? HV[i - 1] : null) + `<div><span>Original</span><span>${esc(nmc(R[i]))} (${R[i].rom})</span></div>`
-      : '<div><span>Astuce</span><span>Une note de mélodie appartient à plusieurs accords : chacun lui donne une couleur différente.</span></div>';
+    $('rows').innerHTML = a ? rowsHTML(HV[i], i > 0 && S.hans[i - 1] ? HV[i - 1] : null) + `<div><span>Original</span>${esc(nmc(R[i]))} (${R[i].rom})</div>`
+      : '<div>Une note de mélodie appartient à plusieurs accords : chacun lui donne une couleur différente.</div>';
     return;
   }
   const v = view(), k = COL[v.f], sn = showN(), st = showT();
   $('chips').innerHTML = R.map((c, i) => `<button class="chip${i === S.idx && !S.pv ? ' on' : ''}${i < S.idx ? ' done' : ''}" style="--c:${COL[c.f]}" data-i="${i}">${esc(sn ? nmc(c) : c.rom)}${c.len && c.len !== 1 ? (c.len < 1 ? ' ½' : ' ×2') : ''}</button>`).join(sep);
   $('name').textContent = sn ? nmc(v) : v.rom; $('name').style.color = k;
   $('meta').innerHTML = (sn ? `${v.rom} · ` : '') + `<b style="color:${k}">${FNAME[v.f]}</b> · ${esc(v.role)}` + (st ? ' · ' + v.tones.map(p => pcn(v, p)).join(' ') : ' · trouve les notes') + (S.pv ? ' · <b>hors progression</b>' : '');
-  const bass = R.map((c, i) => { const n = pcn(c, c.root); return i === S.idx && !S.pv ? `<em>${n}</em>` : n; }).join(' → ');
-  $('rows').innerHTML = st ? rowsHTML(v, prevOf(), bass)
-    : `<div><span>Objectif</span><span>${S.help === 'name' ? 'Trouve les notes et la position sans aide.' : "Trouve l'accord à partir du degré et de la tonalité (" + esc(tname(S.tonic)) + ' ' + modeLow() + ').'}</span></div>`;
+  $('rows').innerHTML = st ? rowsHTML(v, prevOf())
+    : `<div>${S.help === 'name' ? 'Trouve les notes et la position sans aide.' : "Trouve l'accord à partir du degré et de la tonalité (" + esc(tname(S.tonic)) + ' ' + modeLow() + ').'}</div>`;
 }
 function drawStatus() {
   const fb = $('fb'), m = S.play;
-  if (m === 'listen') { fb.hidden = !S.msg; fb.className = 'fb'; fb.textContent = S.msg; return; }
-  fb.hidden = false; fb.className = 'fb ' + S.fbk;
+  if (m === 'listen') { fb.hidden = !S.msg; fb.className = 'toast'; fb.textContent = S.msg; return; }
+  fb.hidden = false; fb.className = 'toast ' + S.fbk;
   let main = S.msg, score = '';
   if (m === 'practice') { const it = R[S.idx]; main = main || 'À toi : joue ' + (showN() ? nmc(it) : it.rom); score = `Réussis ${S.ok} · Erreurs ${S.err} · Série ${S.streak}`; }
   else if (m === 'rhythm') { const t = S.rg.tot; main = main || (TR.on ? 'Joue chaque accord sur le premier temps.' : 'Appuie sur Démarrer : décompte, puis joue chaque accord sur son premier temps.'); score = (S.rg.last ? S.rg.last + ' · ' : '') + `Total : ${t.on} à temps, ${t.late} en retard, ${t.early} en avance, ${t.miss} manqués`; }
@@ -422,7 +416,7 @@ function drawStats() {
     `<div class="acts"><p class="hint" style="flex:1 1 260px">Avec « Priorité aux tonalités faibles », le hasard te ramène plus souvent vers les cases rouges, lentes ou jamais jouées. Les résultats restent dans ce navigateur.</p><button class="btn" id="sReset">${S.sdel ? 'Confirmer : tout effacer' : 'Réinitialiser'}</button></div>`;
 }
 const PLAYNM = { listen: 'Écouter', practice: 'Jouer', rhythm: 'En rythme', ear: 'Oreille', harmo: 'Harmoniser' };
-function drawSum() { $('sum').innerHTML = `<b>${esc(tname(S.tonic))} ${modeLow()}</b> · ${esc(getProg().nm)} · ${PLAYNM[S.play]} · ${S.bpm} BPM`; }
+function drawSum() { $('sum').innerHTML = `<b>${esc(tname(S.tonic))} ${modeLow()}</b> · ${esc(getProg().nm)} · ${PLAYNM[S.play]}`; }
 function render(center = true) { drawWheel(); drawNow(); drawPiano(center); drawStatus(); drawSum(); }
 function renderAll() { fillSelects(); drawAbout(); render(true); drawStats(); $('buildHint').hidden = !S.build; updateButtons(); }
 
@@ -594,7 +588,7 @@ function updateButtons() {
   $('play').textContent = { listen: pl ? 'Pause' : 'Lecture', practice: "Écouter l'accord", rhythm: pl ? 'Arrêter' : 'Démarrer', ear: 'Réécouter', harmo: pl && !S.horig ? 'Arrêter' : 'Écouter ton harmonisation' }[m];
   $('play').disabled = m === 'harmo' && !pl && S.hans.some(x => !x);
   $('again').textContent = m === 'ear' ? 'Question suivante' : m === 'harmo' ? 'Rejouer la note' : 'Réécouter';
-  $('again').hidden = m === 'rhythm';
+  $('again').hidden = m === 'rhythm' || m === 'practice';
   $('clear').hidden = !(m === 'practice' || m === 'harmo');
   $('clear').textContent = m === 'harmo' ? 'Nouvelle mélodie' : 'Effacer mes notes';
   $('alt').hidden = m !== 'harmo'; $('alt').textContent = pl && S.horig ? 'Arrêter' : "Écouter l'original";
