@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, context, open, ready, app, settings, db, press, release, chord, text, tab, url, DO, FA, SOL } from './outils.mjs';
+import { PAR, setup, context, open, ready, app, settings, db, press, release, chord, text, tab, url, DO, FA, SOL } from './outils.mjs';
 
 setup();
 import { readFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ const play = (p, ch) => chord(p, [ch[0] === 59 ? 43 : 48, ...ch], 1450);
 const file = o => ({ name: 'a.json', mimeType: 'application/json', buffer: Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)) });
 const old = n => ({ [K]: { n, ok: n, ms: n * 1000, k: n, d: 1, h: [1] } });
 
-describe('sauvegarde', { concurrency: 4 }, () => {
+describe('sauvegarde', PAR, () => {
   test("reprise de l'ancien format, et deux onglets sans écrasement", async () => {
     const c = await mk({
       'cadran.stats': JSON.stringify(old(50)),

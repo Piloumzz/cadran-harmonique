@@ -4,7 +4,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { setup, context, open, ready, app, settings, db, chord, text, tab, serve, url, BROWSER, DO } from './outils.mjs';
+import { PAR, setup, context, open, ready, app, settings, db, chord, text, tab, serve, url, BROWSER, DO } from './outils.mjs';
 import { build } from '../../tools/build.mjs';
 import { toHash } from '../../js/share.js';
 
@@ -12,7 +12,7 @@ setup();
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SITE = ['index.html', 'icon.svg', 'manifest.webmanifest', 'LICENSE', 'css', 'fonts', 'icons', 'js', 'samples', 'sw.js'];
 
-describe('appareil', { concurrency: 3 }, () => {
+describe('appareil', PAR, () => {
   test('hors ligne : installation en bloc, mise à jour sur accord, fichier abîmé refusé', { skip: BROWSER !== 'chromium' && 'piloté dans Chromium seulement' }, async () => {
     const d = await mkdtemp(join(tmpdir(), 'cadran-')), src = join(d, 'src'), out = join(d, 'site');
     for (const f of SITE) await cp(join(ROOT, f), join(src, f), { recursive: true });

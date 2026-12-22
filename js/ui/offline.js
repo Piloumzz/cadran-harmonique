@@ -6,7 +6,9 @@ import { INSTR, fileOf, roots } from '../bank.js';
 
 const SONS = 'cadran-sons-1';   // même nom que dans sw.js
 let REG = null, asked = false;
-const ready = () => { if (navigator.serviceWorker.controller && REG.waiting) { SA.upd = true; drawSave(); } };
+// Première visite : ce qui s'installe est la version affichée, pas une nouvelle.
+const HAD = !!navigator.serviceWorker?.controller;
+const ready = () => { if (HAD && REG.waiting) { SA.upd = true; drawSave(); } };
 export async function register() {
   if (!navigator.serviceWorker) return;
   try {

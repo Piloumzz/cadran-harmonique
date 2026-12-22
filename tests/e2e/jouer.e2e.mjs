@@ -1,11 +1,11 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, context, open, ready, app, settings, db, press, release, chord, text, tab, url, DO, FA, SOL } from './outils.mjs';
+import { PAR, setup, context, open, ready, app, settings, db, press, release, chord, text, tab, url, DO, FA, SOL } from './outils.mjs';
 
 setup();
 const mk = (set = {}, seed = {}, viewport) => app(set, seed, viewport ? { viewport } : {});
 
-describe('jouer', { concurrency: 4 }, () => {
+describe('jouer', PAR, () => {
   test("l'aide s'efface, puis revient sur demande", async () => {
     const p = await mk();
     for (const x of [DO, FA, SOL, DO]) await chord(p, x);

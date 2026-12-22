@@ -7,6 +7,8 @@ import { after, before } from 'node:test';
 import * as pw from 'playwright';
 
 export const BROWSER = process.env.BROWSER || 'chromium';
+// Firefox et WebKit démarrent plus lentement : moins de pages à la fois.
+export const PAR = { concurrency: BROWSER === 'chromium' ? 4 : 2 };
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
@@ -36,7 +38,7 @@ const mock = () => {
 };
 // seed : contenu de départ du localStorage, écrit une seule fois. init : script à lancer avant la page.
 export async function context(seed = {}, { init, ...opt } = {}) {
-  const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...opt });
+  const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', ...opt });
   await c.addInitScript(mock);
   await c.addInitScript(s => { if (localStorage.getItem('graine')) return; localStorage.setItem('graine', '1'); for (const k in s) localStorage.setItem(k, s[k]); }, seed);
   if (init) await c.addInitScript(init);
@@ -46,7 +48,7 @@ export async function open(c, at = srv.url) {
   const p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (/Content.Security.Policy/i.test(m.text())) p.errs.push(m.text()); });
   await p.goto(at); await ready(p); return p;
 }
-export const ready = async p => { await p.waitForFunction(() => document.getElementById('name')?.textContent && !document.body.inert, null, { timeout: 10000 }).catch(e => { throw new Error(`l'application ne démarre pas : ${p.errs?.join(' ; ') || e.message}`); }); await p.waitForTimeout(300); };
+export const ready = async p => { await p.waitForFunction(() => document.getElementById('name')?.textContent && !document.body.inert, null, { timeout: 30000 }).catch(e => { throw new Error(`l'application ne démarre pas : ${p.errs?.join(' ; ') || e.message}`); }); await p.waitForTimeout(300); };
 export const settings = o => ({ 'cadran.settings': JSON.stringify({ play: 'practice', prog: 'cad', mode: 'major', tonic: 0, ...o }) });
 export const app = async (set = {}, seed = {}, opt = {}) => open(await context({ ...settings(set), ...seed }, opt));
 
