@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { setup, context, open, ready, app, settings, db, press, release, chord, text, tab, url, DO, FA, SOL } from './outils.mjs';
 
 setup();
-const mk = (set = {}, seed = {}, viewport) => app(set, seed, viewport ? { viewport } : {});
+// Piano électrique : rien à charger, donc un départ immédiat sur toutes les machines.
+const mk = set => app({ sound: 'ep', ...set });
 
 test('en rythme : rien sans jouer, puis décalage et régularité', async () => {
   const p = await mk({ play: 'rhythm', bpm: 120, countin: false, scope: 'first', hands: 'rh', gap: true, help: 'all', ramp: false });

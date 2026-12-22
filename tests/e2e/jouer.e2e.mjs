@@ -241,8 +241,8 @@ describe('jouer', PAR, () => {
     await p.click('#dclose');
     assert.ok((await p.$eval('#chips', e => e.clientHeight)) <= 80);
     await p.click('#play');
-    await p.waitForTimeout(5000);
-    assert.ok(+(await p.$eval('#chips .on', e => e.dataset.i)) > 1);
+    // Le premier lancement attend le chargement du piano, plus ou moins long selon le navigateur.
+    await p.waitForFunction(() => +document.querySelector('#chips .on').dataset.i > 1, null, { timeout: 30000 });
     assert.deepEqual(p.errs, []);
   });
 
