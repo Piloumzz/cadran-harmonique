@@ -4,6 +4,7 @@ import { PRESETS } from '../data.js';
 import { $, esc, GROUPS, S, G, GR, tname, modeLow, normCustom, allP, getProg } from './state.js';
 import { saveCustom } from './results.js';
 import { rebuild } from './round.js';
+import { shareHTML } from './share.js';
 import { plur } from './backup.js';
 import { renderAll } from './render.js';
 import { tStop } from './player.js';
@@ -36,9 +37,10 @@ export function drawAbout() {
   $('ptitle').innerHTML = `${esc(p.nm)}<span class="tag">${esc(p.lv)}</span>`;
   $('why').textContent = p.why;
   $('tip').innerHTML = '<b>À travailler : </b>' + esc(p.tip);
-  $('acts').innerHTML = '<button class="btn main" id="bGrid">Coller une grille d\'accords</button>' + (G.DR ? '' : '<button class="btn" id="bNew">Créer à partir de celle-ci</button>') + (p.custom ? `<button class="btn" id="bEdit">Modifier</button><button class="btn" id="bDel">${S.del === p.id ? 'Confirmer la suppression' : 'Supprimer'}</button>` : '') +
+  $('acts').innerHTML = '<button class="btn main" id="bGrid">Coller une grille d\'accords</button>' + (G.DR ? '' : '<button class="btn" id="bShare">Partager</button><button class="btn" id="bNew">Créer à partir de celle-ci</button>') + (p.custom ? `<button class="btn" id="bEdit">Modifier</button><button class="btn" id="bDel">${S.del === p.id ? 'Confirmer la suppression' : 'Supprimer'}</button>` : '') +
     '<button class="btn" id="bExp">Exporter mes progressions</button><button class="btn" id="bImp">Importer</button>';
   if (S.xio === 'grid') $('xio').innerHTML = gridHTML();
+  else if (S.xio === 'share' && !G.DR) $('xio').innerHTML = shareHTML();
   else if (S.xio === 'exp') $('xio').innerHTML = `<textarea id="xout" rows="6" readonly aria-label="Export JSON">${esc(exportJSON())}</textarea><div class="acts"><button class="btn" id="xcopy">Copier</button><button class="btn" id="xclose">Fermer</button></div><p class="hint" id="xmsg">${G.CUSTOM.length} progression${G.CUSTOM.length > 1 ? 's' : ''} perso. Colle ce texte dans un fichier .json pour le garder.</p>`;
   else if (S.xio === 'imp') $('xio').innerHTML = `<input type="file" id="xfile" accept=".json,application/json" aria-label="Fichier à importer"><textarea id="xin" rows="4" placeholder="…ou colle le JSON ici" aria-label="JSON à importer"></textarea><div class="acts"><button class="btn main" id="ximp">Importer</button><button class="btn" id="xclose">Fermer</button></div><p class="hint" id="xmsg"></p>`;
   else $('xio').innerHTML = '';

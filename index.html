@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Cadran harmonique</title>
 <meta name="claude:search" content="Cadran harmonique interactif pour apprendre les progressions d'accords au piano, sur un seul écran : le cadran des degrés en haut, l'accord en cours à côté, le clavier avec notes et doigtés en bas, et tous les réglages dans un panneau déroulant. Huit modes dont le blues, pianos enregistrés (à queue et droit), métronome, swing, modes Jouer, En rythme, Technique, Oreille et Harmoniser, séance guidée, lecture sur portée, qui valident ce que l'on joue au clavier MIDI ou d'ordinateur, suivi de progression et créateur de progressions. Aussi appelé roue des accords, chord wheel.">
 <meta name="theme-color" content="#07090d">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/app.css">
 </head>
@@ -56,6 +59,7 @@
       <label>Acoustique <select id="room"><option value="sec">Studio (sec)</option><option value="salon">Salon</option><option value="salle">Salle de concert</option></select></label>
       <label><input type="checkbox" id="sus" checked> Pédale : accords liés</label>
       <span id="sndSt" class="hint" role="status"></span>
+      <button class="btn" id="offBtn">Tout télécharger pour jouer hors ligne (7,5 Mo)</button> <span id="offSt" class="hint" role="status"></span>
     </div></details>
     <details open><summary>Jeu</summary><div class="opt">
       <label>Voicing <select id="voicing"><option value="close">Serré (renversements)</option><option value="shell">Shell : tierce + septième</option><option value="rootless">Sans fondamentale (jazz)</option><option value="open">Ouvert (drop 2)</option><option value="mel">Mélodie à droite, accords à gauche</option></select></label>
@@ -87,6 +91,8 @@
       <label data-for="ear"><input type="checkbox" id="earMove" checked> Nouvelle tonalité toutes les 5 questions</label>
       <label data-for="ear"><input type="checkbox" id="earInv" checked> Varier les renversements</label>
       <label data-for="ear"><input type="checkbox" id="earCad" checked> Jouer la tonique avant</label>
+      <button class="btn" id="micBtn">Écouter mon piano au micro</button>
+      <span id="micSt" class="hint" role="status"></span>
       <button class="btn" id="midiBtn">Connecter un clavier MIDI</button>
       <label><input type="checkbox" id="echo"> Faire sonner mes notes MIDI</label>
       <span id="midiSt" class="hint"></span>
@@ -118,11 +124,13 @@
 <main class="stage">
   <section class="hud" id="now" aria-label="Accord en cours">
     <button class="ctx" id="sum" aria-controls="drawer"></button>
+    <div class="sess" id="micBar" hidden><span class="mlv" aria-hidden="true"><i id="micLv"></i></span><span>Micro actif, rien n'est enregistré</span><button class="link" id="micX">Arrêter</button></div>
     <div class="sess" id="sess" hidden><span id="sessT"></span><button class="link" id="sessN"></button><button class="link" id="sessX">Arrêter</button></div>
     <div aria-live="polite"><div id="name" class="disp"></div><div id="meta"></div></div>
     <div class="detail" id="rows"></div>
     <div id="staffBox" hidden></div>
     <div id="fb" class="toast" aria-live="polite" hidden></div>
+    <div id="offer" class="toast" role="status" hidden></div>
     <div id="saveBar" class="toast" role="status" hidden></div>
   </section>
   <section id="wheelBox" aria-label="Cadran des accords">
@@ -159,6 +167,7 @@
     <p class="hint" id="istep"></p>
     <h2 id="ititle"></h2>
     <p id="itext"></p>
+    <div id="ilev" class="list lev"></div>
     <div class="acts"><button class="btn" id="iskip">Passer</button><button class="btn main" id="inext">Suivant</button></div>
   </div>
 </div>

@@ -18,7 +18,10 @@ import { onInput, noteOn, noteOff, initMidi } from './input.js';
 import { setPlayMode, updateButtons, goto, pickNode, startBuild, endBuild, applyPreset } from './modes.js';
 import { saveSet, CT, readCtl, writeCtl, drawSound } from './settings.js';
 import { startSession, nextBlock, endSession } from './session.js';
-import { INTRO, introI, showIntro, closeIntro } from './intro.js';
+import { pickLevel, INTRO, introI, showIntro, closeIntro } from './intro.js';
+import { micOn, micOff } from './mic.js';
+import { downloadAll, drawOffline, update } from './offline.js';
+import { answer, receive, shareGo } from './share.js';
 import * as AU from '../audio.js';
 import * as ST from '../store.js';
 import * as SRS from '../srs.js';
@@ -72,6 +75,8 @@ $('about').addEventListener('click', async e => {
   if (id === 'bGrid') { S.xio = S.xio === 'grid' ? null : 'grid'; drawAbout(); $('gTxt')?.focus(); return; }
   if (id === 'gGo') { gridGo(); return; }
   if (id === 'gSave') { gridSave(); return; }
+  if (id === 'bShare') { S.xio = S.xio === 'share' ? null : 'share'; drawAbout(); return; }
+  if (id === 'shGo') { shareGo(); return; }
   if (id === 'xclose') { S.xio = null; drawAbout(); return; }
   if (id === 'xcopy') { const t = $('xout'); try { await navigator.clipboard.writeText(t.value); $('xmsg').textContent = 'Copié dans le presse-papiers.'; } catch (err) { t.select(); $('xmsg').textContent = 'Copie refusée ici : le texte est sélectionné, copie-le à la main.'; } return; }
   if (id === 'ximp') { const msg = importJSON($('xin').value); S.xio = 'imp'; renderAll(); $('xmsg').textContent = msg; return; }
@@ -120,6 +125,8 @@ $('stats').addEventListener('change', e => {
 $('saveBar').addEventListener('click', e => {
   const b = e.target.closest('[data-s]'); if (!b) return;
   if (b.dataset.s === 'exp') { exportAll(); return; }
+  if (b.dataset.s === 'upd') { update(); return; }
+  if (b.dataset.s === 'later') { SA.upd = false; drawSave(); return; }
   if (!SA.first) store.set('cadran.rappel', Date.now() + 7 * 864e5);
   SA.first = null; SA.due = false; drawSave();
 });
@@ -151,6 +158,12 @@ $('clear').addEventListener('click', () => {
   LATCH.clear(); MID.clear(); KBH.clear(); KDOWN.clear(); attempt([]); S.msg = ''; S.fbk = ''; drawPiano(false); drawStatus();
 });
 $('midiBtn').addEventListener('click', initMidi);
+$('micBtn').addEventListener('click', micOn);
+$('micX').addEventListener('click', micOff);
+$('offBtn').addEventListener('click', downloadAll);
+$('offer').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) answer(b.dataset.o); });
+window.addEventListener('hashchange', receive);
+$('ilev').addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (b) pickLevel(b.dataset.lv); });
 $('introBtn').addEventListener('click', () => showIntro(0));
 $('inext').addEventListener('click', () => { if (introI < INTRO.length - 1) showIntro(introI + 1); else closeIntro(); });
 $('iskip').addEventListener('click', closeIntro);
@@ -175,7 +188,7 @@ pianoRO.observe($('pscroll'));
 
 // ---------- panneau déroulant ----------
 function openDrawer(tab) {
-  const d = $('drawer'); d.hidden = false; $('menuBtn').setAttribute('aria-expanded', 'true');
+  const d = $('drawer'); d.hidden = false; drawOffline(); $('menuBtn').setAttribute('aria-expanded', 'true');
   if (tab) selectTab(tab); else if ($('tab-stats').getAttribute('aria-selected') === 'true') selectTab('stats');
 }
 export function closeDrawer() { $('drawer').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); }

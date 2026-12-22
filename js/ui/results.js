@@ -30,7 +30,7 @@ export const helpNow = () => helpAt(S.tonic);
 export const HELPNM = { all: 'tout est affiché', name: 'nom seul', roman: 'chiffre romain seul', none: 'de mémoire', staff: 'portée seule' };
 const exoId = () => S.exo + (S.oct === '2' ? '2' : '');
 // Une réussite notes affichées n'est pas une réussite de mémoire : l'aide, le voicing et l'exigence font partie de la case.
-export const kP = (t = S.tonic, help = helpAt(t)) => `p${HK[S.hands]}|${S.mode}|${S.prog}|${t}|${help}.${S.voicing}.${S.valid}`;
+export const kP = (t = S.tonic, help = helpAt(t)) => `p${HK[S.hands]}|${S.mode}|${S.prog}|${t}|${help}.${S.voicing}.${G.MIC ? 'mic' : S.valid}`;
 // Résultats d'avant ce détail : relus comme « tout affiché », faute de savoir.
 export const recP = (t, help = helpAt(t)) => G.STATS[kP(t, help)] || (help === 'all' ? G.STATS[`p${HK[S.hands]}|${S.mode}|${S.prog}|${t}`] : undefined);
 export const kR = (t = S.tonic) => `r${HK[S.hands]}|${S.mode}|${S.prog}|${t}`;

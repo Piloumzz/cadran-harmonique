@@ -5,7 +5,7 @@ import * as SV from '../save.js';
 
 // Variables partagées et modifiées par plusieurs modules : un seul objet, pour que la modification soit visible partout.
 // R : accords du tour. EAR, HV, MEL : oreille, harmonisation, mélodie. DR : révision en cours. SO : premiers temps visés (improvisation). CAL : calibrage. EV : attaques attendues (rythme).
-export const G = { DR: null, SO: [], CAL: null, R: [], EAR: [], HV: [], MEL: [], hang: 0, lastW: 0, DRAFT: null, CUSTOM: [], STATS: {}, DAYS: {}, MIDIA: null, ADV: null, EV: [], KOCT: 0 };
+export const G = { MIC: false, DR: null, SO: [], CAL: null, R: [], EAR: [], HV: [], MEL: [], hang: 0, lastW: 0, DRAFT: null, CUSTOM: [], STATS: {}, DAYS: {}, MIDIA: null, ADV: null, EV: [], KOCT: 0 };
 
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

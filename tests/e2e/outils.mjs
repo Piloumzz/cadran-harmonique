@@ -24,7 +24,7 @@ export function serve(root = ROOT) {
 let browser, srv;
 export const url = () => srv.url;
 export function setup() {
-  before(async () => { srv = await serve(); browser = await pw[BROWSER].launch(BROWSER === 'chromium' ? { args: ['--autoplay-policy=no-user-gesture-required'] } : {}); });
+  before(async () => { srv = await serve(); browser = await pw[BROWSER].launch({ chromium: { args: ['--autoplay-policy=no-user-gesture-required'] }, firefox: { firefoxUserPrefs: { 'media.autoplay.default': 0 } } }[BROWSER] || {}); });
   after(async () => { await browser?.close(); srv?.close(); });
 }
 // Faux clavier MIDI : window.midi(statut, note, vélocité).

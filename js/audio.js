@@ -151,8 +151,12 @@ function ep(m, t, vel, out) {
 
 const RING = new WeakMap();   // sortie → note → voix en cours
 // Joue une note. dur = Infinity : elle tient jusqu'à release(). Une corde n'existe qu'une fois : rejouer la même note étouffe la précédente.
+// Le micro ne doit pas prendre l'application pour le joueur.
+let QUIET = 0;
+export const sounding = () => !!AC && AC.currentTime < QUIET;
 export function tone(m, t, dur, vel, dest, voice = 'grand') {
   if (!AC) return null;
+  QUIET = Math.max(QUIET, t + (Number.isFinite(dur) ? dur : 1) + 0.4);
   const to = dest || OUT, out = AC.createGain(), S = RING.get(to) || new Map(); RING.set(to, S);
   S.get(m)?.release(t, 0.035);
   out.connect(to);

@@ -11,12 +11,14 @@ import { render, renderAll } from './render.js';
 import { playItem, playing, tStart, tStop } from './player.js';
 import { leaveDrill } from './practice.js';
 import { syncControls } from './settings.js';
+import { micOff } from './mic.js';
 import * as SV from '../save.js';
 
 // ---------- modes ----------
 export function setPlayMode(m) {
   if (!PLAY.includes(m)) m = 'listen';
   if (G.DR && m !== 'practice') { const s0 = G.DR.saved; G.DR = null; if (s0) { Object.assign(S, s0); syncControls(); } else S.prog = firstOf(S.mode).id; S.play = 'listen'; rebuild(true); fillSelects(); }
+  if (m !== 'practice') micOff();
   S.solo = { n: 0, ok: 0, last: -9 }; const was = S.play === m;
   tStop(true); if (S.tk?.bus) techPlay();
   Object.assign(S, { play: m, ladder: { good: 0, bad: 0 }, msg: '', fbk: '', tried: false, pv: null, reveal: false, lock: false, ok: 0, err: 0, streak: 0, horig: false });

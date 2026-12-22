@@ -77,6 +77,10 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--T)}
 .btn.card{display:grid;text-align:left;padding:6px 12px}
 .btn.card .hint{font-weight:400}
 .snap{display:grid;gap:4px;flex:1 1 260px}
+.mlv{width:44px;height:8px;border-radius:4px;background:#1b2230;overflow:hidden}
+.mlv i{display:block;height:100%;background:var(--T);transform:scaleX(0);transform-origin:left}
+.lev:empty{display:none}
+.lev{border:0;padding:0}
 .leg i.nx{background:none;border:1.5px dashed #5fe3c2}
 #staffBox svg{display:block;max-width:100%;height:auto;margin-top:4px}
 .toast .score{font-weight:400;font-size:13px;color:var(--mute)}
@@ -112,6 +116,23 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--T)}
 @media (max-width:899px),(max-height:559px){
   .stage{padding-top:64px}
   #name{font-size:56px}
+}
+
+/* Téléphone en portrait : le clavier reste toujours visible, seul le haut défile */
+@media (max-width:899px) and (min-height:560px) and (orientation:portrait){
+  body{height:100dvh;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto auto}
+  .stage{overflow-y:auto;padding-top:14px;align-content:start}
+  .ctx{max-width:calc(100% - 150px)}
+  #name{font-size:44px}
+  #meta{margin-top:4px;font-size:14px}
+  #wheel{width:min(100%,42dvh)}
+  .dock{padding:6px 12px;gap:4px 12px}
+  .dock .btn{min-width:0;padding:0 12px}
+  .dock .btn.round{width:44px;padding:0}
+  .chips{flex-wrap:nowrap;justify-content:flex-start;overflow:auto hidden;max-width:100%}
+  .chip{flex:none}
+  #pianoBox{padding:0 8px 8px}
+  #pscroll{height:clamp(120px,20dvh,190px)}
 }
 
 /* Progressions, création, import / export */

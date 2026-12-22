@@ -30,7 +30,7 @@ export function nextBlock() {
 }
 export function endSession() {
   const { n, ok, saved } = S.sess; clearInterval(SI); S.sess = null;
-  applySet({ ...saved, play: 'listen' }); S.idx = Math.min(saved.idx, G.R.length - 1);
+  applySet({ ...saved, play: 'listen' }); drawSave(); S.idx = Math.min(saved.idx, G.R.length - 1);
   S.msg = n ? `Séance terminée : ${n} réponse${n > 1 ? 's' : ''}, ${Math.round(ok / n * 100)} % réussies.` : 'Séance arrêtée.';
   render(true);
 }

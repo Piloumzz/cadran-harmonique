@@ -27,12 +27,7 @@ export function check() {
     const now = performance.now(), g = legato(S.prevPlayed, it, CARRY, jo());
     if (g.common && !G.DR) stat(kL(), g.kept === g.common, 0, {}, false);
     S.leg = g.common ? `legato : ${g.kept} note${g.kept > 1 ? 's' : ''} commune${g.kept > 1 ? 's' : ''} tenue${g.kept > 1 ? 's' : ''} sur ${g.common}` : '';
-    const ms = now - S.tShown, ok1 = !S.missed;
-    if (G.DR) { if (S.idx === 1) { passage(G.DR.q[G.DR.i].a, G.DR.q[G.DR.i].b, ok1, ms, true); G.DR.last = ok1; } }
-    else { stat(kP(), ok1, ms); S.tourP.n++; if (!ok1) S.tourP.err++; if (S.from) passage(S.from, it.step, ok1, ms, false); }
-    S.ok++; S.streak = S.missed ? 0 : S.streak + 1; S.lock = true; S.reveal = true; S.msg = 'Juste.'; S.fbk = 'ok'; S.played = J.played; S.okAt = now; feel(it);
-    render(false); G.ADV = setTimeout(advance, S.sub ? 1300 : 750);
-    return;
+    succeed(it, { now, ms: now - S.tShown, played: J.played }); return;
   }
   if (J.extra.length) {
     if (!S.tried) { S.err++; S.streak = 0; S.tried = true; S.missed = true; S.wrong++; }
@@ -47,6 +42,14 @@ export function check() {
     S.msg = 'Bonnes notes, autre position demandée' + (showT() ? ' : ' + [p.rh.length ? pcn(it, mod12(p.rh[0])) + ' en bas à droite' : '', p.lh.length ? pcn(it, mod12(p.lh[0])) + ' en bas à gauche' : ''].filter(Boolean).join(', ') : '') + '.';
   } else { S.fbk = ''; S.msg = 'Relâche : ' + J.stale.map(m => noOct(labm(m, it))).join(', ') + '.'; }
   drawStatus();
+}
+// Accord réussi, au clavier ou au micro.
+export function succeed(it, { now, ms, played }) {
+  const ok1 = !S.missed;
+  if (G.DR) { if (S.idx === 1) { passage(G.DR.q[G.DR.i].a, G.DR.q[G.DR.i].b, ok1, ms, true); G.DR.last = ok1; } }
+  else { stat(kP(), ok1, ms); S.tourP.n++; if (!ok1) S.tourP.err++; if (S.from) passage(S.from, it.step, ok1, ms, false); }
+  S.ok++; S.streak = S.missed ? 0 : S.streak + 1; S.lock = true; S.reveal = true; S.msg = 'Juste.'; S.fbk = 'ok'; S.played = played; S.okAt = now; if (played.length) feel(it); else S.sub = '';
+  render(false); G.ADV = setTimeout(advance, S.sub ? 1300 : 750);
 }
 // Legato et toucher de l'accord réussi.
 export function feel(it) {

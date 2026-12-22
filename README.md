@@ -21,11 +21,21 @@ Application web pour apprendre les progressions d'accords au piano : un cadran f
 - **Voicings** : serré (renversement de départ au choix), shell, sans fondamentale (formes A/B), drop 2 (avec l'écart maximal de ta main gauche : octave, neuvième ou dixième ; en stride, la main droite reste en position serrée), mélodie à droite et accords à gauche. Conduite des voix automatique et doigtés optimisés sur tout l'enchaînement.
 - **Rythmes** : main gauche en octave, quinte, basse/quinte, arpège ou stride, en noires ou en croches. Main droite tenue, en charleston ou en pompe.
 - **Son** : deux vrais pianos enregistrés, à queue (Yamaha C5) et droit (Kawai), avec deux nuances par note, plus un piano électrique. Pédale automatique : chaque accord tient jusqu'à l'attaque du suivant, sans trou ni brouillard. Volume et acoustique (studio, salon, salle de concert) réglables.
-- **Hors ligne** : après la deuxième ouverture, l'application et le piano utilisé fonctionnent sans connexion. Elle peut s'installer comme une application.
-- **Saisie** : clavier MIDI (navigateur compatible Web MIDI, comme Chrome ou Edge), clavier d'ordinateur AZERTY (W et X changent d'octave), ou clic sur les touches. Une note sonne tant que la touche est tenue. La pédale de sustain prolonge le son mais ne compte pas pour la validation, et la vélocité est utilisée si tu fais sonner tes notes MIDI.
+- **Hors ligne** : l'application marche sans connexion dès la première visite, avec les sons déjà entendus. Un bouton télécharge tous les sons (7,5 Mo). Une nouvelle version s'installe en bloc, fichiers vérifiés, et ne remplace l'ancienne que si tu l'acceptes. Elle peut s'installer comme une application.
+- **Saisie** : micro (voir plus bas), clavier MIDI (navigateur compatible Web MIDI, comme Chrome ou Edge), clavier d'ordinateur AZERTY (W et X changent d'octave), ou clic sur les touches. Une note sonne tant que la touche est tenue. La pédale de sustain prolonge le son mais ne compte pas pour la validation, et la vélocité est utilisée si tu fais sonner tes notes MIDI.
 - **Suivi** : accords justes du premier coup et temps habituel (médiane des dernières réponses) par tonalité, avec l'aide, le voicing et l'exigence de chaque résultat ; notes communes tenues, précision rythmique, meilleur tempo propre, degrés reconnus et confondus. Une courbe par compétence sur 30 jours, 1 an ou depuis le début. Un tour en rythme sans aucune note jouée ne compte pas. Les résultats récents comptent, pas les anciens. Le tirage au hasard peut favoriser les tonalités faibles. Tout reste dans le navigateur.
 - **Sauvegarde** : chaque réponse est ajoutée à la base du navigateur, même avec plusieurs onglets ouverts. Une copie automatique par jour d'utilisation (7 derniers jours, puis une par mois sur 12 mois). Un fichier permet de changer d'appareil : aperçu, puis fusion ou remplacement, avec retour en arrière. L'application prévient si l'enregistrement échoue et rappelle de faire un fichier chaque mois. Les copies automatiques sont dans le même navigateur : seul le fichier protège d'une perte de l'appareil.
 - **Créateur de progressions** avec export et import en JSON, préréglages, notation C D E ou Do Ré Mi, présentation au premier lancement.
+
+## Jouer au micro
+
+Pour un piano acoustique, ou un appareil sans MIDI (iPhone, iPad, Safari) : Réglages → « Écouter mon piano au micro ». Mode Jouer et révision seulement.
+
+L'app vérifie que l'accord attendu est dans le son. Mesures sur 270 accords rendus avec les deux pianos de l'application, dont une partie avec du bruit et des graves coupés comme sur un téléphone : environ 85 % des accords justes sont reconnus du premier coup, 6 à 8 % des accords avec une fausse note passent quand même, et une note oubliée passe inaperçue une fois sur trois. C'est pourquoi le micro valide mais ne compte jamais de faute, et ses résultats sont rangés à part. Pour un suivi précis, le MIDI reste nettement meilleur. Rien n'est enregistré ni envoyé.
+
+## Partager
+
+Progressions → « Partager » donne un lien. La progression est dans la partie `#` de l'adresse, que le navigateur n'envoie pas au serveur. Celui qui le reçoit voit le contenu et choisit de l'ajouter ou non.
 
 ## Lancer en local
 
@@ -46,11 +56,27 @@ npm test
 
 Les tests vérifient l'orthographe de tous les accords de toutes les progressions dans les 12 tonalités, les voicings (bonnes notes, pas de doublon, basse = fondamentale), la conduite des voix du ii – V – I, le renversement de départ, les doigtés, les motifs rythmiques, la validation du jeu, le tempo automatique, la séance guidée, les gammes, la pédale, la banque de sons (fichiers présents, choix de la note, justesse) la sauvegarde (fusion, copies tournantes, fichiers refusés), la révision espacée (comparée à ts-fsrs) et la lecture des grilles.
 
+Les scénarios dans un vrai navigateur, avec un faux clavier MIDI et un faux micro, demandent Playwright :
+
+```bash
+npm ci --ignore-scripts
+```
+
+```bash
+npx playwright install chromium
+```
+
+```bash
+npm run e2e
+```
+
+`BROWSER=firefox` ou `BROWSER=webkit` change de moteur (webkit est celui de Safari). GitHub les lance sur les trois à chaque pull request.
+
 ## Déploiement sur GitHub Pages
 
 1. Pousse le dépôt sur GitHub (branche `main`).
 2. Dans *Settings → Pages*, choisis la source **GitHub Actions**.
-3. Le workflow `.github/workflows/pages.yml` lance les tests puis publie le site à chaque push.
+3. Le workflow `.github/workflows/pages.yml` lance tous les tests, prépare le site avec `tools/build.mjs`, puis le publie à chaque push sur `main`.
 
 Le MIDI demande une page servie en HTTPS : c'est le cas sur GitHub Pages.
 
@@ -74,15 +100,28 @@ js/save.js          sauvegarde : opérations, fusion, copies tournantes (logique
 js/store.js         sauvegarde : IndexedDB, secours, synchronisation entre onglets
 js/technique.js     gammes, arpèges, armures
 js/staff.js         dessin de la portée
-js/app.js           interface, modes de travail, transport, MIDI, statistiques
+js/share.js         liens de partage
+js/listen.js        reconnaissance d'un accord attendu dans un son
+js/mic.js           capture du micro et détection d'attaque
+js/app.js           démarrage
+js/ui/              interface : un module par mode de travail et par zone de l'écran, état partagé dans state.js
 samples/            notes de piano enregistrées et leurs licences
 fonts/              polices Inter et Sora (licence OFL)
-sw.js               fonctionnement hors ligne
-tools/              fabrication de samples/ à partir des enregistrements d'origine
-tests/              tests node:test
+sw.js               fonctionnement hors ligne et mises à jour
+icons/              icônes d'installation
+tools/              préparation du site publié, fabrication de samples/ à partir des enregistrements d'origine
+tests/              tests node:test ; tests/e2e/ pour les scénarios dans un navigateur
 ```
 
 Pour ajouter une progression, ajoute une entrée dans `js/data.js` : `st` est une liste d'étapes `[degré, qualité, altération, rôle, durée, basse]`, basse étant facultative (`[degré, altération]`), la qualité étant une clé de `Q` dans `js/theory.js`. Lance `npm test` ensuite.
+
+## Sécurité
+
+Aucun serveur, aucun compte, aucun traceur. Une Content-Security-Policy n'autorise que les fichiers du site (`frame-ancestors` ne peut pas se régler depuis une page GitHub Pages). Les données importées et les liens reçus sont relus et validés avant usage. Les actions GitHub sont épinglées par empreinte, et le site publié ne contient aucune dépendance.
+
+## Licence
+
+Code sous licence MIT (voir `LICENSE`). Les sons et les polices gardent leur propre licence.
 
 ## Crédits
 

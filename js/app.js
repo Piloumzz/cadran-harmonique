@@ -10,6 +10,9 @@ import { initMidi } from './ui/input.js';
 import { setPlayMode } from './ui/modes.js';
 import { flushSet, sane, syncControls } from './ui/settings.js';
 import { showIntro } from './ui/intro.js';
+import { micOff } from './ui/mic.js';
+import { register } from './ui/offline.js';
+import { receive } from './ui/share.js';
 import * as SV from './save.js';
 import * as ST from './store.js';
 
@@ -35,9 +38,9 @@ function start(d) {
   if (store.get('cadran.midi', 0)) initMidi();
   if (!store.get('cadran.intro', 0)) showIntro(0);
 }
-document.addEventListener('visibilitychange', () => { if (playing()) pump(); if (document.hidden) flushSet(); });
+document.addEventListener('visibilitychange', () => { if (playing()) pump(); if (document.hidden) { flushSet(); micOff(); } });
 window.addEventListener('pagehide', flushSet);
 window.claude?.hot?.snapshot?.(() => { const o = {}; for (const k of Object.keys(S0)) o[k] = S[k]; o.build = S.build; o.draft = G.DRAFT && { id: G.DRAFT.id, nm: G.DRAFT.nm, st: G.DRAFT.st }; o.prevProg = S.prevProg; return o; });
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-// Hors ligne : l'application et les pianos déjà entendus restent disponibles sans connexion.
-try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch (e) {}
+receive();
+register();

@@ -19,7 +19,7 @@ const WARN = {
   inaccessible: "Tes anciens progrès sont inaccessibles pour l'instant. Ce que tu joues est gardé à part et leur sera ajouté dès qu'ils seront de nouveau lisibles. Ferme les autres onglets, puis recharge la page.",
   illisible: "Une ancienne sauvegarde était abîmée. Elle a été mise de côté et l'application a repris ce qui était lisible. Si tu as un fichier de sauvegarde, restaure-le."
 };
-export const SA = { warn: null, first: null, due: false, imp: null, undo: null, msg: '', snaps: [], safe: null, asked: false };
+export const SA = { warn: null, first: null, due: false, imp: null, undo: null, msg: '', snaps: [], safe: null, asked: false, upd: false };
 export function saveHTML() {
   const p = SA.imp;
   let h = '';
@@ -36,9 +36,10 @@ export function saveHTML() {
   return h;
 }
 export function drawSave() {
-  const k = SA.warn || SA.first, el = $('saveBar'), due = !k && SA.due && !S.sess;
-  el.hidden = !k && !due; if (el.hidden) { el.innerHTML = ''; return; }
+  const k = SA.warn || SA.first, el = $('saveBar'), due = !k && SA.due && !S.sess, upd = !k && !due && SA.upd && !S.sess;
+  el.hidden = !k && !due && !upd; if (el.hidden) { el.innerHTML = ''; return; }
   el.className = 'toast ' + (k ? 'bad' : '');
+  if (upd) { el.innerHTML = '<div>Une nouvelle version est prête.</div><div class="acts"><button class="btn" data-s="upd">Mettre à jour</button><button class="btn ghost" data-s="later">Plus tard</button></div>'; return; }
   el.innerHTML = `<div>${esc(k ? WARN[k] : "Plus d'un mois de travail sans fichier de sauvegarde. Un clic suffit.")}</div><div class="acts"><button class="btn" data-s="exp">Sauvegarder</button>${SA.warn ? '' : `<button class="btn ghost" data-s="ok">${k ? 'Compris' : 'Plus tard'}</button>`}</div>`;
 }
 export const refreshSnaps = async () => { SA.snaps = await ST.snaps(); };
