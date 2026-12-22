@@ -2,7 +2,7 @@
 // Si tu régénères samples/, change le numéro de SONS pour que les navigateurs les reprennent.
 const APP = 'cadran-app-1', SONS = 'cadran-sons-1';
 const BASE = ['./', 'css/app.css', 'icon.svg', 'manifest.webmanifest', 'fonts/inter-latin-wght-normal.woff2', 'fonts/sora-latin-wght-normal.woff2',
-  ...['app', 'audio', 'bank', 'bank-data', 'coach', 'data', 'judge', 'save', 'staff', 'store', 'technique', 'theory', 'voicing'].map(f => `js/${f}.js`)];
+  ...['app', 'audio', 'bank', 'bank-data', 'coach', 'data', 'grid', 'judge', 'progress', 'save', 'srs', 'staff', 'store', 'technique', 'theory', 'voicing'].map(f => `js/${f}.js`)];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(APP).then(c => c.addAll(BASE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

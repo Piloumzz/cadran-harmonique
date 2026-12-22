@@ -136,12 +136,15 @@ export const P = [
 ];
 
 export const PRESETS = [
-  { id: 'pop', nm: 'Débutant pop', s: { mode: 'major', prog: 'pop', voicing: 'close', lh: 'oct', rhr: 'hold', eighths: false, swing: false, play: 'listen', help: 'all', bpm: 72, arp: false } },
-  { id: 'shell', nm: 'Jazz : shell', s: { mode: 'major', prog: '251', voicing: 'shell', lh: 'oct', rhr: 'hold', eighths: false, swing: false, play: 'listen', help: 'all', bpm: 80 } },
-  { id: 'jazz', nm: 'Jazz : sans fondamentale, swing', s: { mode: 'major', prog: 'turn', voicing: 'rootless', lh: 'oct', rhr: 'charl', eighths: true, swing: true, play: 'listen', help: 'all', bpm: 110 } },
+  { id: 'pop', nm: 'Débutant pop', s: { mode: 'major', prog: 'pop', voicing: 'close', lh: 'oct', rhr: 'hold', eighths: false, swing: false, play: 'listen', help: 'auto', bpm: 72, arp: false } },
+  { id: 'shell', nm: 'Jazz : shell', s: { mode: 'major', prog: '251', voicing: 'shell', lh: 'oct', rhr: 'hold', eighths: false, swing: false, play: 'listen', help: 'auto', bpm: 80 } },
+  { id: 'jazz', nm: 'Jazz : sans fondamentale, swing', s: { mode: 'major', prog: 'turn', voicing: 'rootless', lh: 'oct', rhr: 'charl', eighths: true, swing: true, play: 'listen', help: 'auto', bpm: 110 } },
   { id: 'blues', nm: 'Blues 12 mesures', s: { mode: 'blues', prog: 'blues12', voicing: 'close', lh: 'alt', rhr: 'pump', eighths: true, swing: true, play: 'listen', bpm: 96, beats: 4 } },
-  { id: 'ear', nm: 'Oreille : degrés', s: { mode: 'major', prog: 'cad', play: 'ear', earPool: 'dia', earCad: true } },
+  { id: 'ear', nm: 'Oreille : degrés', s: { mode: 'major', prog: 'cad', play: 'ear', earPool: 'adapt', earCad: true } },
   { id: 'blind', nm: "Entraînement à l'aveugle", s: { play: 'practice', help: 'roman', rndKey: true, weak: true, valid: 'notes' } },
   { id: 'rhythm', nm: 'En rythme, lent', s: { play: 'rhythm', bpm: 60, metro: true, countin: true, acc: false, help: 'all' } },
+  { id: 'gap', nm: 'Tempo intérieur (métronome à trous)', s: { play: 'rhythm', bpm: 70, metro: true, countin: true, gap: true, mpat: 'all', scope: 'first', ramp: false } },
+  { id: 'mel', nm: 'Mélodie et accords', s: { mode: 'major', prog: '251', voicing: 'mel', rhr: 'hold', play: 'listen', bpm: 70 } },
+  { id: 'solo', nm: 'Improviser sur ii – V – I', s: { mode: 'major', prog: '251', voicing: 'shell', play: 'solo', bpm: 80, metro: true } },
   { id: 'harmo', nm: 'Harmoniser une mélodie', s: { mode: 'major', prog: 'pop', play: 'harmo' } }
 ];

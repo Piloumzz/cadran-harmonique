@@ -24,21 +24,25 @@
   <div class="dpane" data-pane="set" role="tabpanel" aria-labelledby="tab-set">
     <div class="grp">
       <div class="seg" id="modes" role="group" aria-label="Mode d'utilisation">
-        <button data-m="listen">Écouter</button><button data-m="practice">Jouer</button><button data-m="rhythm">En rythme</button><button data-m="tech">Technique</button><button data-m="ear">Oreille</button><button data-m="harmo">Harmoniser</button>
+        <button data-m="listen">Écouter</button><button data-m="practice">Jouer</button><button data-m="rhythm">En rythme</button><button data-m="tech">Technique</button><button data-m="ear">Oreille</button><button data-m="harmo">Harmoniser</button><button data-m="solo">Improviser</button>
       </div>
       <div class="opt">
         <label>Mode <select id="mode"></select></label>
         <label>Tonalité <select id="ton"></select></label>
         <button class="btn" id="rnd">Au hasard</button>
         <label>Progression <select id="prog"></select></label>
+        <label id="secL" hidden>Partie <select id="sec"></select></label>
         <label>Préréglage <select id="preset"></select></label>
-        <button class="btn" id="sessBtn">Séance guidée (15 min)</button>
+        <label>Séance <select id="sessMin"><option value="5">5 min</option><option value="15" selected>15 min</option><option value="30">30 min</option></select></label>
+        <button class="btn main" id="sessBtn">Séance guidée</button>
       </div>
     </div>
     <details open><summary>Lecture</summary><div class="opt">
       <label>Tempo <input type="range" id="bpm" min="40" max="180" value="70"> <span id="bpmv">70</span> BPM</label>
-      <label>Temps par accord <select id="beats"><option>2</option><option selected>4</option><option>8</option></select></label>
+      <label>Temps par accord <select id="beats"><option>2</option><option>3</option><option selected>4</option><option>8</option></select></label>
       <label><input type="checkbox" id="metro" checked> Métronome</label>
+      <label>Clics <select id="mpat"><option value="all">Tous les temps</option><option value="back">2 et 4 (jazz, pop)</option><option value="one">Premier temps seul</option></select></label>
+      <label><input type="checkbox" id="gap"> Métronome à trous (se tait 1, 2 puis 4 mesures)</label>
       <label><input type="checkbox" id="countin" checked> Décompte</label>
       <label><input type="checkbox" id="loop" checked> Boucle</label>
       <label><input type="checkbox" id="arp"> Arpégé</label>
@@ -54,7 +58,7 @@
       <span id="sndSt" class="hint" role="status"></span>
     </div></details>
     <details open><summary>Jeu</summary><div class="opt">
-      <label>Voicing <select id="voicing"><option value="close">Serré (renversements)</option><option value="shell">Shell : tierce + septième</option><option value="rootless">Sans fondamentale (jazz)</option><option value="open">Ouvert (drop 2)</option></select></label>
+      <label>Voicing <select id="voicing"><option value="close">Serré (renversements)</option><option value="shell">Shell : tierce + septième</option><option value="rootless">Sans fondamentale (jazz)</option><option value="open">Ouvert (drop 2)</option><option value="mel">Mélodie à droite, accords à gauche</option></select></label>
       <label>Renversement de départ <select id="inv"><option value="auto">Automatique</option><option value="0">État fondamental</option><option value="1">1er renversement</option><option value="2">2e renversement</option><option value="3">3e renversement</option></select></label>
       <label>Écart main gauche (drop 2) <select id="span"><option value="12">Octave</option><option value="14">Neuvième</option><option value="16">Dixième</option></select></label>
       <label>Main gauche <select id="lh"><option value="oct">Octave tenue</option><option value="fifth">Fondamentale + quinte</option><option value="alt">Basse / quinte alternées</option><option value="arp">Arpège 1-5-8-5</option><option value="stride">Stride simplifié</option></select></label>
@@ -67,15 +71,18 @@
       <label data-for="tech">Exercice <select id="exo"><option value="scale">Gamme du mode</option><option value="harm">Gamme mineure harmonique</option><option value="arp">Arpège de tonique</option></select></label>
       <label data-for="tech">Étendue <select id="oct"><option value="1">1 octave</option><option value="2">2 octaves</option></select></label>
       <label data-for="practice rhythm tech">Mains <select id="hands"><option value="both">Les deux</option><option value="rh">Droite seule</option><option value="lh">Gauche seule</option></select></label>
-      <label data-for="practice rhythm tech">Aide <select id="help"><option value="all">Tout afficher</option><option value="name">Nom seul (pas de notes ni doigts)</option><option value="roman">Chiffre romain seul</option><option value="staff">Portée seule (lecture)</option></select></label>
+      <label data-for="practice rhythm tech">Aide <select id="help"><option value="auto">S'efface toute seule</option><option value="all">Tout afficher</option><option value="name">Nom seul (pas de notes ni doigts)</option><option value="roman">Chiffre romain seul</option><option value="none">Rien, de mémoire</option><option value="staff">Portée seule (lecture)</option></select></label>
       <label data-for="practice rhythm">Validation <select id="valid"><option value="notes">Bonnes notes, n'importe quel renversement</option><option value="inv">Bon renversement, octave libre</option><option value="exact">Touches exactes affichées</option></select></label>
       <label data-for="rhythm">Évaluer <select id="scope"><option value="full">Le motif complet</option><option value="first">Le premier temps seulement</option></select></label>
       <label data-for="rhythm"><input type="checkbox" id="ramp" checked> Tempo progressif</label>
-      <label data-for="listen practice rhythm tech"><input type="checkbox" id="rndKey"> Nouvelle tonalité à chaque tour</label>
+      <label data-for="listen practice rhythm tech solo"><input type="checkbox" id="rndKey"> Nouvelle tonalité à chaque tour</label>
       <label><input type="checkbox" id="weak" checked> Priorité aux tonalités faibles</label>
       <label data-for="rhythm"><input type="checkbox" id="acc"> Accompagnement audible</label>
-      <label data-for="rhythm">Compensation <input type="range" id="lat" min="-150" max="150" step="5" value="0"> <span id="latv">0</span> ms</label>
-      <label data-for="ear">Questions <select id="earPool"><option value="dia">Les 7 accords du mode</option><option value="prog">Les accords de la progression</option></select></label>
+      <label data-for="rhythm">Précision <select id="tight"><option value="easy">Souple</option><option value="norm" selected>Normale</option><option value="hard">Stricte</option></select></label>
+      <label data-for="rhythm solo">Compensation <input type="range" id="lat" min="-300" max="300" step="1" value="0"> <span id="latv">0</span> ms</label>
+      <button class="btn" id="calBtn" data-for="rhythm solo">Calibrer automatiquement</button> <span class="hint" id="calSt" data-for="rhythm solo" aria-live="polite"></span>
+      <label data-for="ear">Questions <select id="earPool"><option value="adapt">S'adaptent à toi</option><option value="dia">Les 7 accords du mode</option><option value="prog">Les accords de la progression</option></select></label>
+      <label data-for="ear">Répondre <select id="earAns"><option value="wheel">Sur le cadran</option><option value="keys">Au clavier</option></select></label>
       <label data-for="ear">Longueur <select id="earLen"><option value="1">1 accord</option><option value="2">2 accords</option><option value="3">3 accords</option><option value="4">4 accords</option></select></label>
       <label data-for="ear"><input type="checkbox" id="earMove" checked> Nouvelle tonalité toutes les 5 questions</label>
       <label data-for="ear"><input type="checkbox" id="earInv" checked> Varier les renversements</label>
@@ -136,6 +143,7 @@
     <button class="btn main" id="play">Lecture</button>
     <button class="btn round" id="next" aria-label="Accord suivant"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M15 6h2v12h-2zM6 6l7.5 6L6 18z"/></svg></button>
     <button class="btn ghost" id="again">Réécouter</button>
+    <button class="btn ghost" id="show" hidden>Montrer</button>
     <button class="btn ghost" id="clear" hidden>Effacer mes notes</button>
     <button class="btn ghost" id="alt" hidden>Écouter l'original</button>
   </div>

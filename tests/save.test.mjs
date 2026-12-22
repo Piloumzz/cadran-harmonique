@@ -10,7 +10,9 @@ const prog = (id, nm, q = 'maj') => ({ id, mode: 'major', nm, st: [[1, q, 0, '',
 test('deux onglets : chaque réponse s\'ajoute à ce qui est stocké', () => {
   const rep = (ok, i) => ({ op: 'stat', key: K, ok, ms: 1000, now: T + i, day: '2026-06-15' });
   const s = [rep(true, 0), rep(false, 1), rep(true, 2)].reduce(SV.applyOp, SV.empty());
-  assert.equal(s.stats[K].n, 3); assert.deepEqual(s.stats[K].h, [1, 0, 1]); assert.deepEqual(s.days['2026-06-15'], { n: 3, ok: 2 });
+  assert.equal(s.stats[K].n, 3); assert.deepEqual(s.stats[K].h, [1, 0, 1]); assert.equal(s.days['2026-06-15'].n, 3); assert.equal(s.days['2026-06-15'].c.p.ok, 2);
+  assert.deepEqual(SV.applyOp(s, { ...rep(true, 3), day: undefined }).days, s.days, 'une mesure annexe ne compte pas deux fois');
+  assert.equal(SV.applyOp(SV.empty(), { op: 'level', key: 'a|major|pop|0|close', lv: 2, now: T }).stats['a|major|pop|0|close'].lv, 2);
   assert.equal(SV.applyOp(s, { op: 'bpm', key: K, bpm: 90 }).stats[K].bpm, 90);
   assert.deepEqual(SV.applyOp(SV.empty(), { op: 'bpm', key: K, bpm: 90 }), SV.empty(), 'case effacée entre-temps : pas de plantage');
 });
@@ -35,7 +37,7 @@ test('fichier : aller-retour, et refus sans dégât', () => {
   const s = st({ [K]: cell(2, 1, T, { h: [1, 0] }) }, { '2026-06-15': { n: 2, ok: 1 } }, [prog('c1', 'A')]), f = SV.readFile(JSON.stringify(SV.toFile(s, T)));
   assert.deepEqual(f.data, s); assert.equal(f.date, T); assert.equal(f.skipped, 0);
   const old = SV.toFile(s, T); delete old.date; assert.equal(SV.readFile(JSON.stringify(old)).date, null, 'anciens fichiers sans date acceptés');
-  for (const x of ['', '{', '[]', 'null', '{"format":"autre"}', `{"format":"${SV.FORMAT}","version":1}`, `{"format":"${SV.FORMAT}","version":2,"stats":{}}`]) assert.ok(SV.readFile(x).error, x);
+  for (const x of ['', '{', '[]', 'null', '{"format":"autre"}', `{"format":"${SV.FORMAT}","version":1}`, `{"format":"${SV.FORMAT}","version":3,"stats":{}}`]) assert.ok(SV.readFile(x).error, x);
   assert.equal(SV.readFile(JSON.stringify({ ...SV.toFile(s, T), stats: { ...s.stats, 'p|zzz|a|0': cell(1, 1, T) } })).skipped, 1);
 });
 
@@ -57,4 +59,11 @@ test('rappel mensuel', () => {
   const days = { '2026-05-01': { n: 1, ok: 1 }, '2026-05-20': { n: 1, ok: 1 }, '2026-06-10': { n: 1, ok: 1 } };
   assert.ok(SV.backupDue({ days, now: T })); assert.ok(!SV.backupDue({ days: {}, now: T })); assert.ok(!SV.backupDue({ days, now: T, snooze: T + 1 }));
   assert.ok(!SV.backupDue({ days, now: T, last: T - 10 * DAY }), 'sauvegarde récente'); assert.ok(!SV.backupDue({ days, now: T, last: T - 31 * DAY }), 'peu joué depuis');
+});
+
+test('morceau : tonalité, mesure, parties et basses conservées ; valeurs aberrantes écartées', () => {
+  const p = { id: 'c5', mode: 'major', nm: 'M', st: [[1, 'maj', 0, '', 1, [3, 0]], [5, 'dom7', 0, '', 2 / 3]], song: 1, ton: 9, beats: 3, sec: [{ nm: 'A', i: 0 }, { nm: 'B', i: 1 }] };
+  assert.deepEqual(SV.cleanCustom([p]), [p]);
+  assert.deepEqual(SV.cleanCustom([{ ...p, ton: 40, beats: 7, sec: [{ nm: 'A', i: 5 }] }]).map(x => [x.ton, x.beats, x.sec]), [[undefined, undefined, undefined]]);
+  assert.equal(SV.cleanCustom([{ ...p, st: [[1, 'maj', 0, '', 1, [9, 0]]] }]).length, 0);
 });
