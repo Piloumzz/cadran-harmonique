@@ -66,7 +66,9 @@ test('calibrage automatique', async () => {
   const m = await text(p, '#calSt');
   assert.match(m, /Calibré/);
   const v = +(await p.inputValue('#lat'));
-  assert.ok(v > 40 && v < 220, v);
+  // Le retard déjà déclaré par le navigateur est déduit : c'est la somme des deux qui doit retrouver les 80 ms jouées en retard.
+  const known = await p.evaluate(async () => (await import('./js/audio.js')).latency() * 1000);
+  assert.ok(v + known > 60 && v + known < 220, `${v} + ${known}`);
   assert.deepEqual(await db(p), {});
   assert.deepEqual(p.errs, []);
 });
