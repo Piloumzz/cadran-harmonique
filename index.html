@@ -56,6 +56,7 @@
     <details open><summary>Jeu</summary><div class="opt">
       <label>Voicing <select id="voicing"><option value="close">Serré (renversements)</option><option value="shell">Shell : tierce + septième</option><option value="rootless">Sans fondamentale (jazz)</option><option value="open">Ouvert (drop 2)</option></select></label>
       <label>Renversement de départ <select id="inv"><option value="auto">Automatique</option><option value="0">État fondamental</option><option value="1">1er renversement</option><option value="2">2e renversement</option><option value="3">3e renversement</option></select></label>
+      <label>Écart main gauche (drop 2) <select id="span"><option value="12">Octave</option><option value="14">Neuvième</option><option value="16">Dixième</option></select></label>
       <label>Main gauche <select id="lh"><option value="oct">Octave tenue</option><option value="fifth">Fondamentale + quinte</option><option value="alt">Basse / quinte alternées</option><option value="arp">Arpège 1-5-8-5</option><option value="stride">Stride simplifié</option></select></label>
       <label>Notation <select id="sol"><option value="0">C D E</option><option value="1">Do Ré Mi</option></select></label>
       <label><input type="checkbox" id="names" checked> Noms sur le clavier</label>
@@ -115,6 +116,7 @@
     <div class="detail" id="rows"></div>
     <div id="staffBox" hidden></div>
     <div id="fb" class="toast" aria-live="polite" hidden></div>
+    <div id="saveBar" class="toast" role="status" hidden></div>
   </section>
   <section id="wheelBox" aria-label="Cadran des accords">
     <svg id="wheel" viewBox="0 0 400 400" role="img" aria-label="Cadran des degrés de la tonalité">

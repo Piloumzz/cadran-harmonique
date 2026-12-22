@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Cadran interactif pour apprendre les progressions d'accords au piano.",
   "scripts": {
-    "test": "node --test tests/theory.test.mjs tests/voicing.test.mjs tests/practice.test.mjs tests/audio.test.mjs",
+    "test": "node --test tests/theory.test.mjs tests/voicing.test.mjs tests/practice.test.mjs tests/audio.test.mjs tests/save.test.mjs",
     "start": "python3 -m http.server 8000"
   }
 }

@@ -67,6 +67,12 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--T)}
 .toast.bad{border-color:var(--bad);background:#2a1216;color:#ffb3bb}
 .sess{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:14px;font-weight:600}
 .sess .link{min-height:32px}
+.imp{display:grid;gap:8px;border:1px solid var(--T);border-radius:12px;padding:12px 14px}
+.imp h3{color:var(--ink)}
+.imp table{border-collapse:collapse;font-size:14px}
+.imp td{padding:2px 16px 2px 0;vertical-align:top}
+.imp td:first-child{color:var(--mute);white-space:nowrap}
+.snap{display:grid;gap:4px;flex:1 1 260px}
 .leg i.nx{background:none;border:1.5px dashed #5fe3c2}
 #staffBox svg{display:block;max-width:100%;height:auto;margin-top:4px}
 .toast .score{font-weight:400;font-size:13px;color:var(--mute)}

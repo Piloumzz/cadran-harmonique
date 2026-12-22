@@ -60,3 +60,29 @@ test('motifs rythmiques dans la durée de l\'accord', () => {
   }
   for (const rhr of ['hold', 'charl', 'pump']) for (const steps of [4, 8, 16]) for (const [s, , len] of rhHits(v, steps, { rhr })) assert.ok(s >= 0 && s + len <= steps, rhr);
 });
+
+test('main gauche : que des notes de l\'accord, quinte diminuée ou augmentée comprise', () => {
+  for (const p of P) for (const voicing of VOI) for (const lh of LH) for (const t of [0, 5, 10]) for (const v of voiceAll(p, t, { voicing, lh, inv: 'auto' })) {
+    const ok = m => v.tones.includes(mod12(m)) || (v.rlp || []).includes(mod12(m)), id = `${p.id} ${v.rom} ${voicing} ${lh}`;
+    assert.ok(v.lh.every(ok), `${id} : ${v.lh}`);
+    for (const eighths of [false, true]) for (const [, ns] of lhHits(v, 8, { lh, eighths })) assert.ok(ns.every(ok), `${id} : motif ${ns}`);
+  }
+  const lhOf = q => { const v = voiceChord(mk('major', tonicOf(0, 'major'), [7, q]), null, { voicing: 'close', lh: 'fifth', inv: 'auto' }); return v.lh[1] - v.lh[0]; };
+  assert.deepEqual(['m7b5', 'dim7', 'm7', 'aug', 'maj7s5'].map(lhOf), [6, 6, 7, 8, 8]);
+});
+
+test('drop 2 : la main gauche tient dans l\'écart choisi, et aucune note de l\'accord ne se perd', () => {
+  let drops = 0, n = 0;
+  for (const p of P) for (const lh of LH) for (const span of [12, 14, 16]) for (let t = 0; t < 12; t++) for (const inv of ['auto', 1, 2]) {
+    let prev = null;
+    for (const s of p.st) {
+      const v = voiceChord(mk(p.mode, tonicOf(t, p.mode), s), prev, { voicing: 'open', lh, span, inv }), id = `${p.id} ${v.rom} ${lh} ${span} ton ${t}`; prev = v;
+      if (lh !== 'stride') assert.ok(v.lh.at(-1) - v.lh[0] <= span, `${id} : ${v.lh}`);
+      assert.ok(v.lh.at(-1) < v.rh[0], `${id} : mains croisées ${v.lh} / ${v.rh}`);
+      assert.ok(v.core.every(m => [...v.lh, ...v.rh].some(x => mod12(x) === mod12(m))), `${id} : note perdue`);
+      assert.ok(v.bass >= 28 && v.bass <= 62, `${id} : basse ${v.bass}`);
+      if (lh !== 'stride') { n++; if (v.rh.length < v.core.length) drops++; }
+    }
+  }
+  assert.ok(drops / n > 0.95, `drop 2 réellement appliqué : ${drops} / ${n}`);
+});

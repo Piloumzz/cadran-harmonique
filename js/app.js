@@ -4,6 +4,8 @@ import { voiceChord, fingerSeq, strideFingers, lhHits, rhHits, posLabel, pedalle
 import { P, LV, PRESETS } from './data.js';
 import * as AU from './audio.js';
 import * as CO from './coach.js';
+import * as SV from './save.js';
+import * as ST from './store.js';
 import { judge, partOf, legato, expected, matchHit, grade as gradeOf, tolOf, beatName } from './judge.js';
 import { EXOS, buildRun, signature, staffPos } from './technique.js';
 import { staffSVG } from './staff.js';
@@ -16,7 +18,7 @@ const PLAY = ['listen', 'practice', 'rhythm', 'tech', 'ear', 'harmo'];
 const GROUPS = [...LV, 'Mes progressions'];
 
 const S0 = { mode: 'major', tonic: 0, prog: 'walk', idx: 0, bpm: 70, beats: 4, arp: false, loop: true, names: true, metro: true, countin: true,
-  voicing: 'close', inv: 'auto', lh: 'oct', sol: false, play: 'listen', help: 'all', valid: 'notes', hands: 'both', ahead: true, staff: false, ramp: true, scope: 'full', exo: 'scale', oct: '1', earLen: '1', earMove: true, earInv: true, rndKey: false, weak: true,
+  voicing: 'close', inv: 'auto', span: '12', lh: 'oct', sol: false, play: 'listen', help: 'all', valid: 'notes', hands: 'both', ahead: true, staff: false, ramp: true, scope: 'full', exo: 'scale', oct: '1', earLen: '1', earMove: true, earInv: true, rndKey: false, weak: true,
   sound: 'grand', vol: 80, room: 'salon', sus: true, eighths: false, swing: false, rhr: 'hold', echo: false, lat: 0, acc: false, earPool: 'dia', earCad: true };
 const S = { ...S0, pv: null, build: false, prevProg: null, reveal: false, lock: false, tried: false, missed: false, fresh: false, nt: null, sub: '', prevPlayed: [], ladder: { good: 0, bad: 0 }, sess: null, ok: 0, err: 0, streak: 0,
   del: null, sdel: false, msg: '', fbk: '', tShown: 0, pedal: false, horig: false, xio: null, melKey: '', hans: [],
@@ -39,33 +41,27 @@ const pcn = (it, pc) => pcName(it, pc, S.mode);
 const tname = pc => tonicName(pc, S.mode);
 const modeLow = () => MODES[S.mode].nm.toLowerCase();
 const defChord = d => mk(S.mode, ton(), [d, MODES[S.mode].def[d - 1]]);
-const VO = () => ({ voicing: S.voicing, lh: S.lh, inv: 'auto', eighths: S.eighths, rhr: S.rhr });
+const VO = () => ({ voicing: S.voicing, lh: S.lh, inv: 'auto', span: S.span, eighths: S.eighths, rhr: S.rhr });
 const chordBeats = it => Math.max(1, Math.round(S.beats * (it.len || 1)));
 const noOct = s => s.replace(/-?\d+$/, '');
 
 // ---------- progressions perso ----------
-function validSteps(st) {
-  return Array.isArray(st) && st.length > 0 && st.length <= 24 && st.every(s => Array.isArray(s) && Number.isInteger(s[0]) && s[0] >= 1 && s[0] <= 7 && CO.isQual(s[1])
-    && [-1, 0, 1].includes(s[2] ?? 0) && (s[4] === undefined || [0.5, 1, 2].includes(s[4])));
-}
-const normSteps = st => st.map(s => [s[0], s[1], s[2] || 0, String(s[3] || '').slice(0, 40), s[4] || 1]);
-const normCustom = p => ({ id: p.id, mode: p.mode, lv: 'Mes progressions', nm: String(p.nm || 'Ma progression').slice(0, 60), st: normSteps(p.st),
-  why: 'Progression créée par toi.', tip: 'Teste-la avec plusieurs voicings, puis en mode Jouer.', custom: 1 });
-CUSTOM = store.get('cadran.custom', []);
-CUSTOM = Array.isArray(CUSTOM) ? CUSTOM.filter(p => p && typeof p.id === 'string' && CO.isMode(p.mode) && validSteps(p.st)).map(normCustom) : [];
-const saveCustom = () => store.set('cadran.custom', CUSTOM.map(({ id, mode, nm, st }) => ({ id, mode, nm, st })));
+const normCustom = p => ({ ...SV.packCustom(p), lv: 'Mes progressions', why: 'Progression créée par toi.', tip: 'Teste-la avec plusieurs voicings, puis en mode Jouer.', custom: 1 });
+const saveCustom = p => save({ op: 'put', rec: SV.packCustom(p) });
 const allP = () => [...P, ...CUSTOM];
 const firstOf = m => P.find(p => p.mode === m) || P[0];
 const getProg = () => (S.prog === '__draft' && DRAFT) ? DRAFT : allP().find(p => p.id === S.prog) || firstOf(S.mode);
 
 // ---------- statistiques ----------
-STATS = CO.cleanStats(store.get('cadran.stats', {}));
-DAYS = CO.cleanDays(store.get('cadran.days', {}));
+// Chaque changement s'applique tout de suite ici, puis au stockage, qui l'ajoute à ce qui s'y trouve déjà.
+function save(op) {
+  const s = SV.applyOp({ stats: STATS, days: DAYS, custom: [] }, op); STATS = s.stats; DAYS = s.days;
+  return ST.write(op);
+}
 function stat(key, ok, ms) {
-  STATS[key] = CO.addStat(STATS[key], ok, ms, Date.now());
-  DAYS = CO.addDay(DAYS, CO.dayKey(new Date()), ok);
+  const d = new Date(); save({ op: 'stat', key, ok: !!ok, ms, now: d.getTime(), day: CO.dayKey(d) });
   if (S.sess) { S.sess.n++; if (ok) S.sess.ok++; }
-  store.set('cadran.stats', STATS); store.set('cadran.days', DAYS);
+  protect();
 }
 // Mains séparées : résultats comptés à part (p = deux mains, pd = droite, pg = gauche).
 const HK = { both: '', rh: 'd', lh: 'g' };
@@ -111,7 +107,7 @@ function rebuild(reset) {
 const view = () => S.pv || R[S.idx];
 const prevOf = () => S.pv ? R[S.idx] : S.idx > 0 ? R[S.idx - 1] : (S.loop && R.length > 1 ? R[R.length - 1] : null);
 let NX = { k: '', L: [] };
-function nextRound() { const t = nextTon(), k = [t, S.mode, S.prog, S.voicing, S.inv, S.lh, R.length].join(); if (NX.k !== k) NX = { k, L: progList(t) }; return NX.L; }
+function nextRound() { const t = nextTon(), k = [t, S.mode, S.prog, S.voicing, S.inv, S.span, S.lh, R.length].join(); if (NX.k !== k) NX = { k, L: progList(t) }; return NX.L; }
 function nextOf() {
   if (S.pv || S.build || !['listen', 'practice', 'rhythm'].includes(S.play) || !R.length) return null;
   if (S.idx < R.length - 1) return R[S.idx + 1];
@@ -509,8 +505,7 @@ function importJSON(txt) {
   const arr = Array.isArray(d) ? d : d && Array.isArray(d.progressions) ? d.progressions : null;
   if (!arr) return 'Aucune progression trouvée.';
   let n = 0;
-  for (const p of arr) if (p && CO.isMode(p.mode) && validSteps(p.st)) { CUSTOM.push(normCustom({ id: 'c' + Date.now() + '_' + n, mode: p.mode, nm: p.nm, st: p.st })); n++; }
-  saveCustom();
+  for (const p of arr) if (p && CO.isMode(p.mode) && SV.validSteps(p.st)) { const c = normCustom({ id: 'c' + Date.now() + '_' + n, mode: p.mode, nm: p.nm, st: p.st }); CUSTOM.push(c); saveCustom(c); n++; }
   return n ? `${n} progression${n > 1 ? 's' : ''} importée${n > 1 ? 's' : ''}.` : 'Aucune progression valide dans ce fichier.';
 }
 function fillSelects() {
@@ -558,22 +553,74 @@ function drawStats() {
     row(`Technique${hd} : ${EXOS[S.exo].toLowerCase()} sans faute`, kT, ' passages') +
     `<div class="srow"><h3>Oreille : degrés reconnus (${MODES[S.mode].nm.toLowerCase()})</h3><div class="cells">${roms.map(x => cell(x, STATS[`e|${S.mode}|${x}`], false, ' questions')).join('')}</div></div>` +
     `<p class="hint">Les pourcentages portent sur tes ${CO.HIST} dernières réponses. Avec « Priorité aux tonalités faibles », le hasard te ramène vers les cases ratées, lentes, anciennes ou jamais jouées.</p>` +
-    `<div class="acts"><button class="btn" id="sExp">Sauvegarder mes progrès</button><label class="btn file">Restaurer<input type="file" id="sImp" accept=".json,application/json"></label><button class="btn" id="sReset">${S.sdel ? 'Confirmer : tout effacer' : 'Réinitialiser'}</button></div><p class="hint" id="sMsg" aria-live="polite">Les résultats restent dans ce navigateur : sauvegarde-les pour changer d'appareil.</p>`;
+    saveHTML();
+}
+
+// ---------- sauvegarde : fichier, copies automatiques, alertes ----------
+const plur = (n, a, b = a + 's') => `${n} ${n > 1 ? b : a}`;
+const sumUp = s => `${plur(SV.answers(s), 'réponse')} sur ${plur(Object.keys(s.days).length, 'jour')}, ${plur(s.custom.length, 'progression')} perso`;
+const when = t => new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const nowState = () => ({ stats: STATS, days: DAYS, custom: CUSTOM.map(SV.packCustom) });
+const WARN = {
+  plein: "Stockage plein : tes derniers résultats ne sont pas enregistrés. Sauvegarde-les dans un fichier, puis libère de l'espace.",
+  ecriture: "Tes derniers résultats ne sont pas encore enregistrés. L'application réessaie ; par sécurité, sauvegarde-les dans un fichier.",
+  inaccessible: "Tes anciens progrès sont inaccessibles pour l'instant. Ce que tu joues est gardé à part et leur sera ajouté dès qu'ils seront de nouveau lisibles. Ferme les autres onglets, puis recharge la page.",
+  illisible: "Une ancienne sauvegarde était abîmée. Elle a été mise de côté et l'application a repris ce qui était lisible. Si tu as un fichier de sauvegarde, restaure-le."
+};
+const SA = { warn: null, first: null, due: false, imp: null, undo: null, msg: '', snaps: [], safe: null, asked: false };
+function saveHTML() {
+  const p = SA.imp;
+  let h = '';
+  if (p) {
+    const cur = nowState(), all = SV.mergeBackup(cur, p.data);
+    h = `<div class="imp" role="group" aria-label="Aperçu de la restauration"><h3>${esc(p.label)}${p.date ? ' du ' + when(p.date) : ''}</h3><table><tbody><tr><td>Contenu</td><td>${sumUp(p.data)}</td></tr><tr><td>Ici, maintenant</td><td>${sumUp(cur)}</td></tr><tr><td>Après fusion</td><td>${sumUp(all)}</td></tr></tbody></table>` +
+      (p.skipped > 0 ? `<p class="hint">${plur(p.skipped, 'élément illisible ignoré', 'éléments illisibles ignorés')}.</p>` : '') +
+      '<p class="hint">Fusionner garde, pour chaque case et chaque jour, la version qui compte le plus de réponses. Remplacer efface ce qui est ici. Une copie est faite avant, dans les deux cas.</p>' +
+      '<div class="acts"><button class="btn main" id="iMerge">Fusionner</button><button class="btn" id="iRepl">Tout remplacer</button><button class="btn" id="iNo">Annuler</button></div></div>';
+  }
+  h += `<div class="acts"><button class="btn" id="sExp">Sauvegarder mes progrès</button><label class="btn file">Restaurer<input type="file" id="sImp" accept=".json,application/json"></label><button class="btn" id="sReset">${S.sdel ? 'Confirmer : tout effacer' : 'Réinitialiser'}</button>${SA.undo ? '<button class="btn" id="sUndo">Revenir en arrière</button>' : ''}</div><p class="hint" id="sMsg" aria-live="polite">${esc(SA.msg || "Les résultats restent dans ce navigateur : sauvegarde-les dans un fichier pour changer d'appareil.")}</p>`;
+  if (SA.snaps.length) h += `<div class="acts"><label class="hint snap">Copies automatiques <select id="sSnap">${SA.snaps.map((k, i) => `<option value="${i}">${when(k[0])}${k[1] === 'auto' ? '' : ', ' + esc(k[1])} (${plur(k[2], 'réponse')})</option>`).join('')}</select></label><button class="btn" id="sSnapGo">Voir cette copie</button></div>`;
+  if (SA.safe !== null) h += `<p class="hint">${SA.safe ? 'Protection active : le navigateur ne supprimera pas ces données tout seul.' : "Le navigateur peut supprimer ces données s'il manque de place ou si tu ne viens plus. Installer l'application réduit ce risque ; seul un fichier de sauvegarde l'élimine."}</p>`;
+  return h;
+}
+function drawSave() {
+  const k = SA.warn || SA.first, el = $('saveBar'), due = !k && SA.due && !S.sess;
+  el.hidden = !k && !due; if (el.hidden) { el.innerHTML = ''; return; }
+  el.className = 'toast ' + (k ? 'bad' : '');
+  el.innerHTML = `<div>${esc(k ? WARN[k] : "Plus d'un mois de travail sans fichier de sauvegarde. Un clic suffit.")}</div><div class="acts"><button class="btn" data-s="exp">Sauvegarder</button>${SA.warn ? '' : `<button class="btn ghost" data-s="ok">${k ? 'Compris' : 'Plus tard'}</button>`}</div>`;
+}
+const refreshSnaps = async () => { SA.snaps = await ST.snaps(); };
+// Demandée après une première réponse, une fois par mois au plus : certains navigateurs posent la question à l'utilisateur.
+async function protect() {
+  if (SA.asked || SA.safe) return; SA.asked = true;
+  const now = Date.now(); if (now - store.get('cadran.persist', 0) < 30 * 864e5) return;
+  store.set('cadran.persist', now); SA.safe = await ST.persisted(true);
 }
 function exportAll() {
-  const d = { format: 'cadran-harmonique-progres', version: 1, stats: STATS, days: DAYS, progressions: CUSTOM.map(({ id, nm, mode, st }) => ({ id, nm, mode, st })) };
-  const a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' }));
+  const a = document.createElement('a'), now = Date.now(), u = URL.createObjectURL(new Blob([JSON.stringify(SV.toFile(nowState(), now))], { type: 'application/json' }));
   a.href = u; a.download = `cadran-harmonique-${CO.dayKey(new Date())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+  store.set('cadran.export', now); SA.due = false; SA.first = null; drawSave();
 }
-function importAll(txt) {
-  let d; try { d = JSON.parse(txt); } catch (e) { return "Ce n'est pas du JSON lisible."; }
-  if (!d || d.format !== 'cadran-harmonique-progres') return "Ce fichier n'est pas une sauvegarde de progrès.";
-  STATS = CO.cleanStats(d.stats); DAYS = CO.cleanDays(d.days);
-  const ps = Array.isArray(d.progressions) ? d.progressions.filter(p => p && typeof p.id === 'string' && /^c[\d_]+$/.test(p.id) && CO.isMode(p.mode) && validSteps(p.st)).map(normCustom) : [];
-  CUSTOM = [...CUSTOM.filter(p => !ps.some(x => x.id === p.id)), ...ps];
-  saveCustom(); store.set('cadran.stats', STATS); store.set('cadran.days', DAYS);
-  return `Progrès restaurés : ${Object.keys(STATS).length} cases, ${Object.keys(DAYS).length} jours.`;
+// Nouvel état venu du stockage : restauration, effacement, ou autre onglet.
+function adopt(s) {
+  if (!R.length) return;
+  const was = JSON.stringify(CUSTOM.map(SV.packCustom)); STATS = s.stats; DAYS = s.days; CUSTOM = s.custom.map(normCustom);
+  if (!S.build && JSON.stringify(s.custom) !== was) {
+    if (S.prog !== '__draft' && !allP().some(p => p.id === S.prog)) { tStop(); S.prog = firstOf(S.mode).id; rebuild(true); }
+    renderAll();
+  } else drawStats();
 }
+// Restauration ou effacement : une copie de l'état actuel est faite dans la même transaction.
+async function whole(op, why, done) {
+  const now = Date.now(), s = await ST.write({ ...op, why, now });
+  SA.imp = null; S.sdel = false;
+  if (!s) { SA.msg = "Échec : rien n'a été changé."; drawStats(); return; }
+  await refreshSnaps(); SA.undo = SA.snaps.find(k => k[0] === now) || null; SA.msg = done(s); adopt(s);
+}
+function showFile(txt) {
+  const f = SV.readFile(txt); SA.imp = f.error ? null : { ...f, label: 'Sauvegarde' }; SA.msg = f.error || ''; drawStats();
+}
+async function showSnap(k) { const data = await ST.snap(k); if (data) SA.imp = { data, date: k[0], skipped: 0, label: 'Copie automatique' }; else SA.msg = 'Copie illisible.'; drawStats(); }
 const PLAYNM = { listen: 'Écouter', practice: 'Jouer', rhythm: 'En rythme', tech: 'Technique', ear: 'Oreille', harmo: 'Harmoniser' };
 function drawSum() { $('sum').innerHTML = `<b>${esc(tname(S.tonic))} ${modeLow()}</b> · ${esc(S.play === 'tech' ? EXOS[S.exo] : getProg().nm)} · ${PLAYNM[S.play]}`; }
 function render(center = true) { drawWheel(); drawNow(); drawPiano(center); drawStatus(); drawSum(); drawStaff(); drawSess(); saveSet(); }
@@ -764,7 +811,7 @@ function gradeEv(e, k, off) {
 function closeTour(t) {
   const n = t.on + t.late + t.early + t.miss; if (!n) return;
   let up = '';
-  if (CO.isClean(t)) { const k = kR(t.ton); STATS[k] = { ...STATS[k], bpm: Math.max(STATS[k].bpm || 0, t.bpm) }; store.set('cadran.stats', STATS); }
+  if (CO.isClean(t)) save({ op: 'bpm', key: kR(t.ton), bpm: t.bpm });
   if (S.ramp) {
     const l = CO.ladder(S.ladder, S.bpm, t); S.ladder = { good: l.good, bad: l.bad };
     if (l.bpm !== S.bpm) { up = l.bpm > S.bpm ? ` Trois tours propres : on passe à ${l.bpm} BPM.` : ` On redescend à ${l.bpm} BPM pour nettoyer.`; S.bpm = l.bpm; writeCtl('bpm'); }
@@ -869,7 +916,7 @@ function pickNode(d, inn) {
 }
 function startBuild(copy) {
   const p = getProg();
-  DRAFT = { id: copy ? null : p.custom ? p.id : null, mode: S.mode, lv: 'Mes progressions', nm: copy ? '' : p.custom ? p.nm : '', st: normSteps(p.st), why: '', tip: '', custom: 1 };
+  DRAFT = { id: copy ? null : p.custom ? p.id : null, mode: S.mode, lv: 'Mes progressions', nm: copy ? '' : p.custom ? p.nm : '', st: SV.normSteps(p.st), why: '', tip: '', custom: 1 };
   S.prevProg = S.prog; S.prog = '__draft'; S.build = true; tStop(); rebuild(false); renderAll();
 }
 function endBuild(save) {
@@ -877,7 +924,7 @@ function endBuild(save) {
     const nm = (DRAFT.nm || '').trim() || 'Ma progression ' + (CUSTOM.length + 1);
     const rec = normCustom({ id: DRAFT.id || 'c' + Date.now(), mode: S.mode, nm, st: DRAFT.st });
     const i = CUSTOM.findIndex(p => p.id === rec.id); if (i >= 0) CUSTOM[i] = rec; else CUSTOM.push(rec);
-    saveCustom(); S.prog = rec.id;
+    saveCustom(rec); S.prog = rec.id;
   } else S.prog = S.prevProg && allP().some(p => p.id === S.prevProg) ? S.prevProg : firstOf(S.mode).id;
   S.build = false; DRAFT = null; rebuild(!save); renderAll();
 }
@@ -893,9 +940,9 @@ function applySet({ play, ...rest }) {
 }
 
 // ---------- réglages gardés d'une visite à l'autre ----------
-let SV = null;
+let SET = null;
 const settings = () => Object.fromEntries(Object.keys(S0).map(k => [k, S[k]]));
-function saveSet() { if (S.sess || S.build) return; clearTimeout(SV); SV = setTimeout(() => { if (!S.sess && !S.build) store.set('cadran.settings', settings()); }, 300); }
+function saveSet() { if (S.sess || S.build) return; clearTimeout(SET); SET = setTimeout(() => { if (!S.sess && !S.build) store.set('cadran.settings', settings()); }, 300); }
 // Ne garde que des valeurs du bon type et réellement proposées par l'interface.
 function sane(src) {
   const o = {};
@@ -917,7 +964,7 @@ function startSession() {
   const plan = CO.planSession({ stats: STATS, days: DAYS, progs: allP(), levels: LV, mode: S.mode, tonic: S.tonic, now: Date.now() });
   S.sess = { plan, i: -1, left: 0, n: 0, ok: 0, saved: S.sess ? S.sess.saved : settings() };
   clearInterval(SI); SI = setInterval(() => { if (!S.sess || document.hidden || S.sess.left <= 0) return; S.sess.left--; drawSess(); }, 1000);
-  closeDrawer(); nextBlock();
+  closeDrawer(); drawSave(); nextBlock();
 }
 function nextBlock() {
   const x = S.sess; x.i++;
@@ -953,7 +1000,7 @@ function closeIntro() { $('intro').hidden = true; store.set('cadran.intro', 1); 
 
 // ---------- contrôles ----------
 const CT = { bpm: 'n', beats: 'n', lat: 'n', vol: 'n', sus: 'c', metro: 'c', countin: 'c', arp: 'c', loop: 'c', eighths: 'c', swing: 'c', names: 'c', rndKey: 'c', weak: 'c', acc: 'c', earCad: 'c', echo: 'c', ahead: 'c', staff: 'c', ramp: 'c', earMove: 'c', earInv: 'c',
-  rhr: 's', sound: 's', room: 's', voicing: 's', inv: 's', lh: 's', help: 's', earPool: 's', earLen: 's', valid: 's', hands: 's', scope: 's', exo: 's', oct: 's', sol: 'b' };
+  rhr: 's', sound: 's', room: 's', voicing: 's', inv: 's', span: 's', lh: 's', help: 's', earPool: 's', earLen: 's', valid: 's', hands: 's', scope: 's', exo: 's', oct: 's', sol: 'b' };
 const readCtl = k => { const e = $(k), t = CT[k]; return t === 'c' ? e.checked : t === 'n' ? +e.value : t === 'b' ? e.value === '1' : e.value; };
 function writeCtl(k) {
   const e = $(k), t = CT[k], v = S[k];
@@ -975,7 +1022,7 @@ function onCtl(k) {
   if (k === 'lat') $('latv').textContent = S.lat;
   if (['vol', 'room', 'sound'].includes(k)) writeCtl(k);
   if (k === 'sound' || k === 'room') AU.ready(S.sound).then(() => { if (!playing() && S.play === 'listen') playItem(view()); });
-  if (['voicing', 'inv', 'lh'].includes(k)) { rebuild(false); render(true); if (playing()) tStart(false); else if (S.play === 'listen') playItem(view()); }
+  if (['voicing', 'inv', 'span', 'lh'].includes(k)) { rebuild(false); render(true); if (playing()) tStart(false); else if (S.play === 'listen') playItem(view()); }
   if (k === 'sol') { cfg.sol = S.sol; renderAll(); }
   if (['help', 'loop', 'ahead', 'staff', 'ramp', 'rndKey'].includes(k)) render(true);
   if (k === 'names') drawPiano(false);
@@ -1003,7 +1050,7 @@ $('about').addEventListener('click', async e => {
   const id = b.id;
   if (id === 'bNew') { S.del = null; S.xio = null; startBuild(true); return; }
   if (id === 'bEdit') { S.del = null; S.xio = null; startBuild(false); return; }
-  if (id === 'bDel') { const pid = S.prog; if (S.del !== pid) { S.del = pid; drawAbout(); return; } CUSTOM = CUSTOM.filter(p => p.id !== pid); saveCustom(); S.del = null; S.prog = firstOf(S.mode).id; rebuild(true); renderAll(); return; }
+  if (id === 'bDel') { const pid = S.prog; if (S.del !== pid) { S.del = pid; drawAbout(); return; } CUSTOM = CUSTOM.filter(p => p.id !== pid); save({ op: 'del', id: pid }); S.del = null; S.prog = firstOf(S.mode).id; rebuild(true); renderAll(); return; }
   if (id === 'bExp') { S.xio = S.xio === 'exp' ? null : 'exp'; drawAbout(); return; }
   if (id === 'bImp') { S.xio = S.xio === 'imp' ? null : 'imp'; drawAbout(); return; }
   if (id === 'xclose') { S.xio = null; drawAbout(); return; }
@@ -1023,13 +1070,26 @@ $('about').addEventListener('change', e => {
 });
 $('about').addEventListener('input', e => { if (e.target.id === 'bname' && DRAFT) DRAFT.nm = e.target.value; });
 $('stats').addEventListener('click', e => {
-  if (e.target.id === 'sSess') { startSession(); return; }
-  if (e.target.id === 'sExp') { exportAll(); return; }
-  if (e.target.id !== 'sReset') return;
-  if (!S.sdel) { S.sdel = true; drawStats(); return; }
-  STATS = {}; DAYS = {}; store.set('cadran.stats', STATS); store.set('cadran.days', DAYS); S.sdel = false; drawStats();
+  const id = e.target.id, p = SA.imp;
+  if (id === 'sSess') startSession();
+  else if (id === 'sExp') exportAll();
+  else if (id === 'iNo') { SA.imp = null; SA.msg = "Rien n'a été changé."; drawStats(); }
+  else if (id === 'iMerge' && p) whole({ op: 'restore', how: 'merge', data: p.data }, 'avant restauration', s => 'Fusion faite : ' + sumUp(s) + '.');
+  else if (id === 'iRepl' && p) whole({ op: 'restore', how: 'replace', data: p.data }, 'avant restauration', s => 'Remplacement fait : ' + sumUp(s) + '.');
+  else if (id === 'sUndo' && SA.undo) showSnap(SA.undo);
+  else if (id === 'sSnapGo') { const k = SA.snaps[+$('sSnap').value]; if (k) showSnap(k); }
+  else if (id === 'sReset') {
+    if (!S.sdel) { S.sdel = true; drawStats(); return; }
+    whole({ op: 'reset' }, 'avant effacement', () => 'Résultats effacés. Tes progressions perso sont gardées.');
+  }
 });
-$('stats').addEventListener('change', e => { if (e.target.id === 'sImp' && e.target.files[0]) e.target.files[0].text().then(t => { const m = importAll(t); renderAll(); $('sMsg').textContent = m; }); });
+$('stats').addEventListener('change', e => { if (e.target.id === 'sImp' && e.target.files[0]) e.target.files[0].text().then(showFile, () => showFile('')); });
+$('saveBar').addEventListener('click', e => {
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  if (b.dataset.s === 'exp') { exportAll(); return; }
+  if (!SA.first) store.set('cadran.rappel', Date.now() + 7 * 864e5);
+  SA.first = null; SA.due = false; drawSave();
+});
 $('chips').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) goto(+b.dataset.i); });
 $('nodes').addEventListener('click', e => { const g = e.target.closest('[data-d]'); if (g) pickNode(+g.dataset.d, g.dataset.in === '1'); });
 $('nodes').addEventListener('keydown', e => { const g = e.target.closest('[data-d]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); pickNode(+g.dataset.d, g.dataset.in === '1'); } });
@@ -1089,7 +1149,7 @@ function closeDrawer() { $('drawer').hidden = true; $('menuBtn').setAttribute('a
 function selectTab(t) {
   document.querySelectorAll('.dtabs [role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   document.querySelectorAll('.dpane').forEach(p => { p.hidden = p.dataset.pane !== t; });
-  if (t === 'stats') drawStats();
+  if (t === 'stats') { drawStats(); Promise.all([refreshSnaps(), ST.persisted().then(x => { SA.safe = x; })]).then(drawStats); }
 }
 $('menuBtn').addEventListener('click', () => $('drawer').hidden ? openDrawer() : closeDrawer());
 $('sum').addEventListener('click', () => openDrawer('set'));
@@ -1104,11 +1164,16 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('drawer
 
 
 // ---------- démarrage ----------
+document.body.inert = true;
+const BOOT = await ST.open({ onWarn: w => { if (w === SA.warn) return; SA.warn = w; drawSave(); }, onSync: adopt });
+STATS = BOOT.state.stats; DAYS = BOOT.state.days; CUSTOM = BOOT.state.custom.map(normCustom);
+SA.first = BOOT.warn; SA.due = SV.backupDue({ days: DAYS, last: store.get('cadran.export', 0), snooze: store.get('cadran.rappel', 0), now: Date.now() });
+document.body.inert = false;
 function start(d) {
   const src = d && typeof d === 'object' && Object.keys(d).length ? d : store.get('cadran.settings', null) || {};
   Object.assign(S, sane(src));
-  if (src.build && src.draft && validSteps(src.draft.st)) {
-    DRAFT = { id: src.draft.id || null, nm: String(src.draft.nm || ''), st: normSteps(src.draft.st), mode: S.mode, lv: 'Mes progressions', why: '', tip: '', custom: 1 };
+  if (src.build && src.draft && SV.validSteps(src.draft.st)) {
+    DRAFT = { id: src.draft.id || null, nm: String(src.draft.nm || ''), st: SV.normSteps(src.draft.st), mode: S.mode, lv: 'Mes progressions', why: '', tip: '', custom: 1 };
     S.build = true; S.prog = '__draft'; S.prevProg = src.prevProg || null;
   } else if (!allP().some(p => p.id === S.prog)) S.prog = firstOf(S.mode).id;
   if (!S.build) S.mode = getProg().mode;
@@ -1116,6 +1181,7 @@ function start(d) {
   const pm = S.play; S.play = 'listen'; rebuild(false);
   S.idx = Math.min(Math.max(0, S.idx | 0), R.length - 1);
   setPlayMode(pm); renderAll();
+  drawSave();
   if (store.get('cadran.midi', 0)) initMidi();
   if (!store.get('cadran.intro', 0)) showIntro(0);
 }
