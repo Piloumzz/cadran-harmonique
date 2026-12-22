@@ -149,6 +149,10 @@ export function rhHits(it, steps, o) {
   }
   return [[0, it.rh, steps]];
 }
+// Pédale : enfoncée à chaque accord et changée juste après le suivant, chaque note sonne donc jusqu'au bout de l'accord.
+// Pas de pédale sur les rythmes piqués (charleston, pompe, stride) : elle les noierait.
+export const pedalled = o => !!o.sus && o.rhr === 'hold' && o.lh !== 'stride';
+export const sustain = (hits, steps) => hits.map(([s, n]) => [s, n, steps - s]);
 
 export function posLabel(it, o) {
   const DN = { 0: 'fondamentale', 1: 'neuvième', 2: 'tierce', 3: it.q.includes('sus4') ? 'quarte' : 'onzième', 4: 'quinte', 5: it.tones.length > 4 ? 'treizième' : 'sixte', 6: 'septième' };

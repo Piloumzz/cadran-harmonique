@@ -17,7 +17,9 @@ Application web pour apprendre les progressions d'accords au piano : un cadran f
 - **Lecture** : accord suivant affiché à l'avance, et portée en option (seule, si on veut lire sans aide).
 - **Voicings** : serré (renversement de départ au choix), shell, sans fondamentale (formes A/B), drop 2. Conduite des voix automatique et doigtés optimisés sur tout l'enchaînement.
 - **Rythmes** : main gauche en octave, quinte, basse/quinte, arpège ou stride, en noires ou en croches. Main droite tenue, en charleston ou en pompe.
-- **Saisie** : clavier MIDI (navigateur compatible Web MIDI, comme Chrome ou Edge), clavier d'ordinateur AZERTY (W et X changent d'octave), ou clic sur les touches. La pédale de sustain est ignorée pour la validation, et la vélocité est utilisée si tu fais sonner tes notes MIDI.
+- **Son** : deux vrais pianos enregistrés, à queue (Yamaha C5) et droit (Kawai), avec deux nuances par note, plus un piano électrique. Pédale automatique : chaque accord tient jusqu'à l'attaque du suivant, sans trou ni brouillard. Volume et acoustique (studio, salon, salle de concert) réglables.
+- **Hors ligne** : après la deuxième ouverture, l'application et le piano utilisé fonctionnent sans connexion. Elle peut s'installer comme une application.
+- **Saisie** : clavier MIDI (navigateur compatible Web MIDI, comme Chrome ou Edge), clavier d'ordinateur AZERTY (W et X changent d'octave), ou clic sur les touches. Une note sonne tant que la touche est tenue. La pédale de sustain prolonge le son mais ne compte pas pour la validation, et la vélocité est utilisée si tu fais sonner tes notes MIDI.
 - **Suivi** : accords justes du premier coup et temps de réaction par tonalité, notes communes tenues, précision rythmique et meilleur tempo propre, degrés reconnus à l'oreille, courbe sur 30 jours. Les résultats récents comptent, pas les anciens. Le tirage au hasard peut favoriser les tonalités faibles. Tout reste dans le navigateur ; un fichier permet de sauvegarder et de restaurer.
 - **Créateur de progressions** avec export et import en JSON, préréglages, notation C D E ou Do Ré Mi, présentation au premier lancement.
 
@@ -38,7 +40,7 @@ Node 20 ou plus, sans dépendance :
 npm test
 ```
 
-Les tests vérifient l'orthographe de tous les accords de toutes les progressions dans les 12 tonalités, les voicings (bonnes notes, pas de doublon, basse = fondamentale), la conduite des voix du ii – V – I, le renversement de départ, les doigtés, les motifs rythmiques, la validation du jeu, le tempo automatique, la séance guidée et les gammes.
+Les tests vérifient l'orthographe de tous les accords de toutes les progressions dans les 12 tonalités, les voicings (bonnes notes, pas de doublon, basse = fondamentale), la conduite des voix du ii – V – I, le renversement de départ, les doigtés, les motifs rythmiques, la validation du jeu, le tempo automatique, la séance guidée, les gammes, la pédale et la banque de sons (fichiers présents, choix de la note, justesse).
 
 ## Déploiement sur GitHub Pages
 
@@ -55,14 +57,26 @@ index.html          page et contrôles
 css/app.css         styles
 js/theory.js        qualités d'accords, modes, orthographe, construction des accords
 js/voicing.js       voicings, conduite des voix, doigtés, motifs rythmiques
-js/audio.js         piano de synthèse, piano électrique, métronome
+js/audio.js         chargement et lecture des pianos, piano électrique, réverbération, métronome
+js/bank.js          choix de l'échantillon : note, nuance, justesse
+js/bank-data.js     inventaire des échantillons (généré)
 js/data.js          progressions et préréglages
 js/judge.js         validation des notes, legato, rythme
 js/coach.js         statistiques, tempo automatique, séance guidée
 js/technique.js     gammes, arpèges, armures
 js/staff.js         dessin de la portée
 js/app.js           interface, modes de travail, transport, MIDI, statistiques
+samples/            notes de piano enregistrées et leurs licences
+fonts/              polices Inter et Sora (licence OFL)
+sw.js               fonctionnement hors ligne
+tools/              fabrication de samples/ à partir des enregistrements d'origine
 tests/              tests node:test
 ```
 
 Pour ajouter une progression, ajoute une entrée dans `js/data.js` : `st` est une liste d'étapes `[degré, qualité, altération, rôle, durée]`, la qualité étant une clé de `Q` dans `js/theory.js`. Lance `npm test` ensuite.
+
+## Crédits
+
+- **Salamander Grand Piano V3**, Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), modifié (voir `samples/LICENCES.md`).
+- **Upright Piano KW**, projet FreePats, CC0.
+- Polices **Inter** et **Sora**, SIL Open Font License 1.1.

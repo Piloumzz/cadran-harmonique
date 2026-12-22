@@ -1,3 +1,5 @@
+@font-face{font-family:Inter;src:url(../fonts/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Sora;src:url(../fonts/sora-latin-wght-normal.woff2) format("woff2");font-weight:100 800;font-display:swap}
 :root{color-scheme:dark;--bg:#07090d;--panel:#10141b;--line:#232a35;--ink:#eef2f7;--mute:#8d97a7;--T:#5fe3c2;--S:#6f9dff;--D:#ffb547;--X:#c68cff;--ok:#ffd35c;--bad:#ff5d6c}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -12,6 +14,7 @@ textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,monospace}
 .btn.main{background:var(--T);color:#06110d;border-color:var(--T);min-width:112px}
 .link{background:none;border:0;color:var(--T);text-decoration:underline;cursor:pointer;padding:0;font-size:inherit}
 .hint{font-size:13px;color:var(--mute);margin:0}
+.hint a{color:var(--T)}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
