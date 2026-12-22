@@ -1,6 +1,6 @@
 // Interface : état, rendu du cadran et du clavier, modes Écouter / Jouer / En rythme / Technique / Oreille / Harmoniser, transport.
 import { cfg, ROM, Q, MODES, FNAME, COL, mod12, tonicOf, tonicName, lab, pcName, cname, mk } from './theory.js';
-import { voiceChord, fingerSeq, strideFingers, lhHits, rhHits, posLabel } from './voicing.js';
+import { voiceChord, fingerSeq, strideFingers, lhHits, rhHits, posLabel, pedalled, sustain } from './voicing.js';
 import { P, LV, PRESETS } from './data.js';
 import * as AU from './audio.js';
 import * as CO from './coach.js';
@@ -17,7 +17,7 @@ const GROUPS = [...LV, 'Mes progressions'];
 
 const S0 = { mode: 'major', tonic: 0, prog: 'walk', idx: 0, bpm: 70, beats: 4, arp: false, loop: true, names: true, metro: true, countin: true,
   voicing: 'close', inv: 'auto', lh: 'oct', sol: false, play: 'listen', help: 'all', valid: 'notes', hands: 'both', ahead: true, staff: false, ramp: true, scope: 'full', exo: 'scale', oct: '1', earLen: '1', earMove: true, earInv: true, rndKey: false, weak: true,
-  sound: 'piano', eighths: false, swing: false, rhr: 'hold', echo: false, lat: 0, acc: false, earPool: 'dia', earCad: true };
+  sound: 'grand', vol: 80, room: 'salon', sus: true, eighths: false, swing: false, rhr: 'hold', echo: false, lat: 0, acc: false, earPool: 'dia', earCad: true };
 const S = { ...S0, pv: null, build: false, prevProg: null, reveal: false, lock: false, tried: false, missed: false, fresh: false, nt: null, sub: '', prevPlayed: [], ladder: { good: 0, bad: 0 }, sess: null, ok: 0, err: 0, streak: 0,
   del: null, sdel: false, msg: '', fbk: '', tShown: 0, pedal: false, horig: false, xio: null, melKey: '', hans: [],
   rg: { last: '', tour: null, tot: null }, ear: { Q: [], pos: 0, ans: false, res: [], last: 0, cnt: 0 }, tk: null };
@@ -157,13 +157,13 @@ function pickEar() {
 const BEAT = 1.25;
 function earPlay() {
   if (!AU.ensure() || !S.ear.Q.length) return;
-  let t = AU.now() + 0.05;
+  const b = preview(); let t = AU.now() + 0.05;
   if (S.earCad) {
     // Nouvelle tonalité : cadence complète pour l'installer, sinon simple rappel de la tonique.
     const ref = S.earMove && S.ear.cnt % 5 === 0 && !S.ear.res.length ? [1, 4, 5, 1] : [1];
-    voiceAll(ref.map(defChord)).forEach(v => { playItem(v, t, 0.75); t += 0.8; }); t += 0.45;
+    voiceAll(ref.map(defChord)).forEach(v => { playItem(v, t, 0.84, b); t += 0.8; }); t += 0.45;
   }
-  S.ear.Q.forEach((q, i) => playItem(q, t + i * BEAT, S.ear.Q.length > 1 ? BEAT * 0.95 : 1.8));
+  S.ear.Q.forEach((q, i) => playItem(q, t + i * BEAT, S.ear.Q.length > 1 ? BEAT * 1.04 : 1.8, b));
 }
 function earNext() {
   if (S.ear.ans) S.ear.cnt++;
@@ -217,10 +217,11 @@ function techOn(m, t, v) {
 }
 const nameSp = m => labm(m, { sp: S.tk.sp });
 function techPlay() {
-  if (S.tk.bus) { S.tk.bus.gain.setTargetAtTime(0, AU.now(), 0.04); S.tk.bus = null; updateButtons(); return; }
+  if (S.tk.bus) { AU.fade(S.tk.bus); S.tk.bus = null; updateButtons(); return; }
   if (!AU.ensure()) return;
+  preview(true);
   const b = S.tk.bus = AU.bus(), d = 30 / S.bpm, t0 = AU.now() + 0.05, k = S.tk;
-  k.steps.forEach((st, i) => [st.rh, st.lh].forEach(m => { if (m !== null) AU.tone(m, t0 + i * d, d * 0.95, 0.16, b, S.sound); }));
+  k.steps.forEach((st, i) => [st.rh, st.lh].forEach(m => { if (m !== null) AU.tone(m, t0 + i * d, d * 1.02, 0.16, b, S.sound); }));
   setTimeout(() => { if (S.tk && S.tk.bus === b) { S.tk.bus = null; updateButtons(); } }, (k.steps.length * d + 0.2) * 1000);
   updateButtons();
 }
@@ -238,9 +239,9 @@ function newMelody() {
 function hvBuild() { HV = voiceAll(R.map((c, i) => S.hans[i] ? mk(S.mode, ton(), S.hans[i]) : mk(S.mode, ton(), c.step))); }
 function playMel() {
   if (!AU.ensure()) return;
-  const i = S.idx, t = AU.now() + 0.03;
-  if (MEL[i] != null) AU.tone(MEL[i], t, 1.4, 0.18, null, S.sound);
-  if (S.hans[i]) playItem(HV[i], t, 1.4);
+  const i = S.idx, b = preview(), t = AU.now() + 0.03;
+  if (S.hans[i]) playItem(HV[i], t, 1.4, b);
+  if (MEL[i] != null) AU.tone(MEL[i], t, 1.4, 0.2, b, S.sound);
 }
 function harmoAnswer(d, inn) {
   const i = S.idx, mel = MEL[i];
@@ -248,7 +249,7 @@ function harmoAnswer(d, inn) {
   const c = defChord(d), pc = mod12(mel), mname = noOct(labm(mel, R[i]));
   if (!c.tones.includes(pc)) {
     S.err++; S.streak = 0; S.fbk = 'bad'; S.msg = `${mname} n'est pas dans ${nmc(c)} : essaie un autre degré.`;
-    const v = voiceOne(c, null); if (AU.ensure()) { const t = AU.now() + 0.03; playItem(v, t, 1.2); AU.tone(mel, t, 1.2, 0.18, null, S.sound); }
+    const v = voiceOne(c, null); if (AU.ensure()) { const b = preview(), t = AU.now() + 0.03; playItem(v, t, 1.2, b); AU.tone(mel, t, 1.2, 0.2, b, S.sound); }
     drawStatus(); return;
   }
   S.ok++; S.streak++; S.hans[i] = c.step; hvBuild();
@@ -579,41 +580,74 @@ function render(center = true) { drawWheel(); drawNow(); drawPiano(center); draw
 function renderAll() { fillSelects(); drawAbout(); render(true); drawStats(); $('buildHint').hidden = !S.build; updateButtons(); }
 
 // ---------- son ----------
-function playRHnotes(notes, t, dur, dest) { notes.forEach((m, i) => { const o = S.arp ? 0.09 * (i + 1) : 0; AU.tone(m, t + o, Math.max(0.3, dur - o), 0.11, dest, S.sound); }); }
-function playItem(it, t, dur = 1.8) {
-  if (!it || !AU.ensure()) return;
-  t = t ?? AU.now() + 0.03;
-  playRHnotes(it.rh, t, dur); it.lh.forEach(m => AU.tone(m, t, dur, 0.2, null, S.sound));
+// Toucher de pianiste : la note du haut chante, les notes communes avec l'accord d'avant sont plus discrètes, les doigts ne tombent pas à la milliseconde près.
+function playRHnotes(notes, t, dur, dest, prev) {
+  const top = notes[notes.length - 1];
+  notes.forEach((m, i) => {
+    const o = S.arp ? 0.09 * (i + 1) : Math.random() * 0.008, v = (m === top ? 0.17 : 0.142) * (prev && prev.includes(m) ? 0.88 : 1);
+    AU.tone(m, t + o, Math.max(0.3, dur - o), v, dest, S.sound);
+  });
 }
-const playNote = (m, vel = 0.16) => { if (AU.ensure()) AU.tone(m, AU.now() + 0.01, 0.9, vel, null, S.sound); };
+const LHV = 0.16;
+// Écoutes ponctuelles : un seul accord à la fois. L'ancien est étouffé quand le nouveau est frappé, comme en changeant la pédale.
+let PV = null;
+function preview(stop) { if (PV) AU.fade(PV, AU.now() + (stop ? 0 : 0.06)); PV = stop || !AU.ensure() ? null : AU.bus(); return PV; }
+function playItem(it, t, dur = 1.8, dest) {
+  if (!it || !AU.ensure()) return;
+  const b = dest || preview(); t = t ?? AU.now() + 0.03;
+  playRHnotes(it.rh, t, dur, b); it.lh.forEach(m => AU.tone(m, t, dur, LHV, b, S.sound));
+}
+// Notes du joueur : elles sonnent tant que la touche est tenue, ou tant que la pédale MIDI est enfoncée.
+const KEYV = new Map(), PEDALED = new Set();
+function keyOn(id, m, vel = 0.16) {
+  if (!AU.ensure()) return;
+  keyOff(id, 0, true); KEYV.set(id, AU.tone(m, AU.now() + 0.005, Infinity, vel, null, S.sound));
+}
+function keyOff(id, min = 0.15, force) {
+  const v = KEYV.get(id); if (!v) return;
+  if (S.pedal && !force && id[0] === 'm') { PEDALED.add(id); return; }
+  KEYV.delete(id); PEDALED.delete(id); v.release(Math.max(AU.now(), v.t + min));
+}
+const keysOff = () => [...KEYV.keys()].forEach(id => keyOff(id, 0, true));
 
 // ---------- transport (pas de la croche, horloge audio) ----------
 function at(t, fn) { const id = setTimeout(() => { TO.delete(id); fn(); }, Math.max(0, (t - AU.now()) * 1000)); TO.add(id); }
 const tList = () => S.play === 'harmo' ? (S.horig ? R : HV) : R;
 const playing = () => TR.on && !TR.done;
 const stepDur = (k, spb) => S.swing ? (k % 2 ? spb / 3 : spb * 2 / 3) : spb / 2;
+let WAIT = 0;
 function tStart(countIn) {
   if (!AU.ensure() || !R.length) return;
-  tStop(true);
+  tStop(true); preview(true);
+  // Premier lancement : mieux vaut attendre un instant que commencer avec un autre son.
+  if (!AU.isReady(S.sound) && !S.nowait) {
+    const w = WAIT; S.msg = 'Chargement du piano…'; drawStatus();
+    AU.ready(S.sound).then(() => { if (w !== WAIT) return; S.nowait = true; if (S.msg.startsWith('Chargement')) S.msg = ''; tStart(countIn); S.nowait = false; drawStatus(); });
+    return;
+  }
   if (S.play === 'harmo') S.idx = 0;
   if (!S.loop && S.idx >= R.length - 1) S.idx = 0;
   S.pv = null; TR.bus = AU.bus();
   EV = [];
-  Object.assign(TR, { on: true, done: false, bpm: S.bpm, ton: S.tonic, tour: { ...zero(), ton: S.tonic, bpm: S.bpm }, next: AU.now() + 0.08, step: 0, ci: S.idx, count: countIn && S.countin ? 4 : 0, L: tList() });
+  Object.assign(TR, { on: true, done: false, first: true, bpm: S.bpm, ton: S.tonic, tour: { ...zero(), ton: S.tonic, bpm: S.bpm }, next: AU.now() + 0.08, step: 0, ci: S.idx, count: countIn && S.countin ? 4 : 0, L: tList() });
   TR.total = TR.count;
   TR.iv = setInterval(pump, 25); pump(); updateButtons();
 }
-function tStop(silent) {
+function tStop(silent, ring) {
+  WAIT++;
   if (TR.iv) clearInterval(TR.iv); TR.iv = null;
   TO.forEach(clearTimeout); TO.clear();
-  if (TR.on && TR.bus) TR.bus.gain.setTargetAtTime(0, AU.now(), 0.06);
+  // Fin naturelle : on laisse le dernier accord s'éteindre tout seul.
+  if (TR.on && TR.bus) AU.fade(TR.bus, AU.now() + (ring ? 3 : 0));
   TR.on = false;
   EV = [];
-  if (!silent) { if (S.msg.startsWith('Décompte')) S.msg = ''; drawStatus(); updateButtons(); }
+  if (!silent) { if (/^(Décompte|Chargement)/.test(S.msg)) S.msg = ''; drawStatus(); updateButtons(); }
 }
 // En rythme, on programme plus tôt : les notes jouées un peu en avance doivent trouver leur événement.
 function pump() {
-  const la = S.play === 'rhythm' ? 0.32 : 0.12;
+  // Onglet en arrière-plan : le navigateur ne réveille la page qu'une fois par seconde, on programme donc plus loin.
+  const la = document.hidden ? 1.6 : S.play === 'rhythm' ? 0.32 : 0.12;
+  if (TR.on && TR.next < AU.now() - 0.3) TR.next = AU.now() + 0.05;
   while (TR.on && !TR.done && TR.next < AU.now() + la) {
     if (TR.step === 0) TR.bpm = S.bpm;
     const spb = 60 / TR.bpm, d = TR.count > 0 ? spb : stepDur(TR.step, spb); tick(TR.next, spb); TR.next += d;
@@ -626,13 +660,16 @@ function tick(t, spb) {
   if (k === 0) { const tn = TR.ton; at(t, () => onChordStart(i, L, tn)); if (rhythm) expect(it, steps, t, spb); }
   // Mains séparées : l'app joue la main que tu ne travailles pas.
   const other = h => !rhythm || S.acc || (S.hands !== 'both' && S.hands !== h);
-  if (other('rh')) for (const [s, notes, len] of rhHits(it, steps, VO())) if (s === k) playRHnotes(notes, t, sdur(len) * 0.97, TR.bus);
-  if (other('lh')) for (const [s, notes, len] of lhHits(it, steps, VO())) if (s === k) notes.forEach(m => AU.tone(m, t, sdur(len) * 0.95, 0.2, TR.bus, S.sound));
-  if (S.play === 'harmo' && k === 0 && MEL[i] != null) AU.tone(MEL[i], t, sdur(steps) * 0.95, 0.17, TR.bus, S.sound);
+  const ped = pedalled(S), last = i >= L.length - 1 && (!S.loop || S.play === 'harmo'), prev = i ? L[i - 1] : L[L.length - 1];
+  // Avec la pédale, l'accord déborde un peu sur le suivant : les étouffoirs ne retombent qu'une fois la nouvelle harmonie frappée.
+  const link = last ? 1.2 : Math.min(0.09, spb * 0.15), hits = h => ped ? sustain(h, steps) : h, len2 = (len, q) => ped ? sdur(len) + link : sdur(len) * q;
+  if (other('rh')) for (const [s, notes, len] of hits(rhHits(it, steps, VO()))) if (s === k) playRHnotes(notes, t, len2(len, 0.97), TR.bus, S.rhr === 'hold' && !TR.first ? prev.rh : null);
+  if (other('lh')) for (const [s, notes, len] of hits(lhHits(it, steps, VO()))) if (s === k) notes.forEach(m => AU.tone(m, t, len2(len, 0.95), LHV, TR.bus, S.sound));
+  if (S.play === 'harmo' && k === 0 && MEL[i] != null) AU.tone(MEL[i], t, len2(steps, 0.95), 0.2, TR.bus, S.sound);
   if (S.metro && k % 2 === 0) AU.click(t, k === 0, TR.bus);
   TR.step++;
   if (TR.step >= steps) {
-    TR.step = 0;
+    TR.step = 0; TR.first = false;
     const tEnd = t + stepDur(k, spb);
     if (i >= L.length - 1) {
       const stop = !S.loop || S.play === 'harmo';
@@ -642,7 +679,7 @@ function tick(t, spb) {
         if (S.rndKey && S.play !== 'harmo') { TR.L = nextRound(); TR.ton = nextTon(); }
       }
       if (rhythm) { const tour = TR.tour; TR.tour = { ...zero(), ton: TR.ton, bpm: S.bpm }; at(tEnd + 0.3 + lag(), () => closeTour(tour)); }
-      if (stop) at(tEnd + (rhythm ? 0.32 + lag() : 0), () => tStop());
+      if (stop) at(tEnd + (rhythm ? 0.32 + lag() : 0), () => tStop(false, true));
     } else TR.ci = i + 1;
   }
 }
@@ -758,22 +795,22 @@ function noteOff(m, set) { set.delete(m); if (!held().has(m)) CARRY.delete(m); o
 // ---------- MIDI ----------
 function midiMsg(e) {
   const [st, n, vel] = e.data, c = st & 0xf0;
-  if (c === 0xb0 && n === 64) { S.pedal = vel >= 64; midiStatus(); return; }
-  if (c === 0xb0 && (n === 120 || n === 123)) { MID.clear(); onInput(); return; }
+  if (c === 0xb0 && n === 64) { S.pedal = vel >= 64; if (!S.pedal) [...PEDALED].forEach(id => keyOff(id, 0)); midiStatus(); return; }
+  if (c === 0xb0 && (n === 120 || n === 123)) { MID.clear(); keysOff(); onInput(); return; }
   if (c === 0x90 && vel > 0) {
-    if (S.echo) { AU.ensure(); AU.tone(n, AU.now() + 0.005, 1.2, 0.04 + vel / 127 * 0.22, null, S.sound); }
+    if (S.echo) keyOn('m' + n, n, 0.03 + vel / 127 * 0.23);
     noteOn(n, MID, e.timeStamp || performance.now(), vel);
-  } else if (c === 0x80 || c === 0x90) noteOff(n, MID);
+  } else if (c === 0x80 || c === 0x90) { keyOff('m' + n, 0.03); noteOff(n, MID); }
 }
 function midiStatus() {
   if (!MIDIA) return;
   let n = 0; MIDIA.inputs.forEach(() => n++);
-  $('midiSt').textContent = (n ? `${n} entrée${n > 1 ? 's' : ''} MIDI connectée${n > 1 ? 's' : ''}.` : 'Accès accordé, mais aucun clavier détecté : branche-le, il sera pris en compte.') + (S.pedal ? ' Pédale enfoncée (ignorée pour la validation).' : '');
+  $('midiSt').textContent = (n ? `${n} entrée${n > 1 ? 's' : ''} MIDI connectée${n > 1 ? 's' : ''}.` : 'Accès accordé, mais aucun clavier détecté : branche-le, il sera pris en compte.') + (S.pedal ? ' Pédale enfoncée (elle prolonge le son, sans compter pour la validation).' : '');
 }
 function bindMidi() { MIDIA.inputs.forEach(inp => { inp.onmidimessage = midiMsg; }); midiStatus(); }
 async function initMidi() {
   if (!navigator.requestMIDIAccess) { $('midiSt').textContent = "Ce navigateur ne gère pas le MIDI (Safari et iPhone notamment). Utilise Chrome ou Edge sur ordinateur, ou le clavier d'ordinateur."; return; }
-  try { MIDIA = await navigator.requestMIDIAccess(); bindMidi(); MIDIA.onstatechange = () => { MID.clear(); bindMidi(); onInput(); }; store.set('cadran.midi', 1); }
+  try { MIDIA = await navigator.requestMIDIAccess(); bindMidi(); MIDIA.onstatechange = () => { MID.clear(); keysOff(); bindMidi(); onInput(); }; store.set('cadran.midi', 1); }
   catch (e) { $('midiSt').textContent = "Accès MIDI refusé ici (l'aperçu bloque probablement le MIDI). Ouvre la version GitHub Pages, ou utilise le clavier d'ordinateur."; }
 }
 
@@ -865,7 +902,7 @@ function sane(src) {
   for (const k of Object.keys(S0)) {
     const v = src[k]; if (typeof v !== typeof S0[k] || (typeof v === 'number' && !Number.isFinite(v))) continue;
     const e = CT[k] === 's' || k === 'beats' ? $(k) : null; if (e && ![...e.options].some(x => x.value === String(v))) continue;
-    o[k] = k === 'bpm' ? Math.min(180, Math.max(40, Math.round(v))) : k === 'lat' ? Math.min(150, Math.max(-150, v)) : v;
+    o[k] = k === 'bpm' ? Math.min(180, Math.max(40, Math.round(v))) : k === 'lat' ? Math.min(150, Math.max(-150, v)) : k === 'vol' ? Math.min(100, Math.max(0, Math.round(v))) : v;
   }
   if (!CO.isMode(o.mode)) delete o.mode;
   if (!(Number.isInteger(o.tonic) && o.tonic >= 0 && o.tonic < 12)) delete o.tonic;
@@ -915,19 +952,29 @@ function showIntro(i) {
 function closeIntro() { $('intro').hidden = true; store.set('cadran.intro', 1); }
 
 // ---------- contrôles ----------
-const CT = { bpm: 'n', beats: 'n', lat: 'n', metro: 'c', countin: 'c', arp: 'c', loop: 'c', eighths: 'c', swing: 'c', names: 'c', rndKey: 'c', weak: 'c', acc: 'c', earCad: 'c', echo: 'c', ahead: 'c', staff: 'c', ramp: 'c', earMove: 'c', earInv: 'c',
-  rhr: 's', sound: 's', voicing: 's', inv: 's', lh: 's', help: 's', earPool: 's', earLen: 's', valid: 's', hands: 's', scope: 's', exo: 's', oct: 's', sol: 'b' };
+const CT = { bpm: 'n', beats: 'n', lat: 'n', vol: 'n', sus: 'c', metro: 'c', countin: 'c', arp: 'c', loop: 'c', eighths: 'c', swing: 'c', names: 'c', rndKey: 'c', weak: 'c', acc: 'c', earCad: 'c', echo: 'c', ahead: 'c', staff: 'c', ramp: 'c', earMove: 'c', earInv: 'c',
+  rhr: 's', sound: 's', room: 's', voicing: 's', inv: 's', lh: 's', help: 's', earPool: 's', earLen: 's', valid: 's', hands: 's', scope: 's', exo: 's', oct: 's', sol: 'b' };
 const readCtl = k => { const e = $(k), t = CT[k]; return t === 'c' ? e.checked : t === 'n' ? +e.value : t === 'b' ? e.value === '1' : e.value; };
 function writeCtl(k) {
   const e = $(k), t = CT[k], v = S[k];
   if (t === 'c') e.checked = !!v; else if (t === 'b') e.value = v ? '1' : '0'; else e.value = String(v);
   if (k === 'bpm') $('bpmv').textContent = v;
   if (k === 'lat') $('latv').textContent = v;
+  if (k === 'vol') { $('volv').textContent = v; AU.setVolume(v); }
+  if (k === 'room') AU.setRoom(v);
+  if (k === 'sound') { AU.load(v); drawSound(); }
 }
+function drawSound() {
+  const p = AU.progress(), el = $('sndSt');
+  el.textContent = !AU.isSampled(S.sound) || p.done === p.total ? '' : p.failed ? 'Piano non chargé (connexion ?) : son de synthèse en attendant.' : `Chargement du piano : ${Math.round(p.done / p.total * 100)} %`;
+}
+AU.watch(drawSound);
 const syncControls = () => Object.keys(CT).forEach(writeCtl);
 function onCtl(k) {
   if (k === 'bpm') { $('bpmv').textContent = S.bpm; S.ladder = { good: 0, bad: 0 }; drawSum(); drawStatus(); }
   if (k === 'lat') $('latv').textContent = S.lat;
+  if (['vol', 'room', 'sound'].includes(k)) writeCtl(k);
+  if (k === 'sound' || k === 'room') AU.ready(S.sound).then(() => { if (!playing() && S.play === 'listen') playItem(view()); });
   if (['voicing', 'inv', 'lh'].includes(k)) { rebuild(false); render(true); if (playing()) tStart(false); else if (S.play === 'listen') playItem(view()); }
   if (k === 'sol') { cfg.sol = S.sol; renderAll(); }
   if (['help', 'loop', 'ahead', 'staff', 'ramp', 'rndKey'].includes(k)) render(true);
@@ -988,7 +1035,7 @@ $('nodes').addEventListener('click', e => { const g = e.target.closest('[data-d]
 $('nodes').addEventListener('keydown', e => { const g = e.target.closest('[data-d]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); pickNode(+g.dataset.d, g.dataset.in === '1'); } });
 $('piano').addEventListener('pointerdown', e => {
   const r = e.target.closest('[data-m]'); if (!r) return;
-  const m = +r.dataset.m; playNote(m);
+  const m = +r.dataset.m; keyOn('p' + e.pointerId, m);
   const now = performance.now();
   if (S.play === 'practice') { if (LATCH.has(m) && !S.lock) noteOff(m, LATCH); else noteOn(m, LATCH, now); }
   else if (S.play === 'rhythm' || S.play === 'tech') noteOn(m, new Set(), now);
@@ -1019,15 +1066,17 @@ $('intro').addEventListener('keydown', e => { if (e.key === 'Escape') closeIntro
 const typing = t => t && t.closest && t.closest('select,input,textarea');
 document.addEventListener('keydown', e => {
   if (!$('intro').hidden || typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.code in KB) { if (e.repeat) return; e.preventDefault(); const m = 60 + 12 * KOCT + KB[e.code]; KDOWN.set(e.code, m); playNote(m); noteOn(m, KBH, performance.now()); return; }
+  if (e.code in KB) { if (e.repeat) return; e.preventDefault(); const m = 60 + 12 * KOCT + KB[e.code]; KDOWN.set(e.code, m); keyOn(e.code, m); noteOn(m, KBH, performance.now()); return; }
   if ((e.code === 'KeyZ' || e.code === 'KeyX') && !e.repeat) { KOCT = Math.max(-2, Math.min(1, KOCT + (e.code === 'KeyX' ? 1 : -1))); $('koct').textContent = 'Octave du clavier : C' + (4 + KOCT) + '.'; return; }
   if (e.target.closest && e.target.closest('button,.node')) return;
   if (e.key === ' ') { e.preventDefault(); $('play').click(); }
   else if (e.key === 'ArrowRight' && !['ear', 'tech'].includes(S.play)) goto(S.idx + 1);
   else if (e.key === 'ArrowLeft' && !['ear', 'tech'].includes(S.play)) goto(S.idx - 1);
 });
-document.addEventListener('keyup', e => { if (KDOWN.has(e.code)) { const m = KDOWN.get(e.code); KDOWN.delete(e.code); noteOff(m, KBH); } });
-window.addEventListener('blur', () => { if (KBH.size) { KBH.forEach(m => CARRY.delete(m)); KBH.clear(); KDOWN.clear(); onInput(); } });
+document.addEventListener('keyup', e => { if (KDOWN.has(e.code)) { const m = KDOWN.get(e.code); KDOWN.delete(e.code); keyOff(e.code); noteOff(m, KBH); } });
+// Un clic est bref : la note garde une durée minimale pour qu'on l'entende vraiment.
+for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, e => keyOff('p' + e.pointerId, 0.7));
+window.addEventListener('blur', () => { keysOff(); if (KBH.size) { KBH.forEach(m => CARRY.delete(m)); KBH.clear(); KDOWN.clear(); onInput(); } });
 const pianoRO = new ResizeObserver(() => { const b = $('pscroll'); if (b.clientWidth + 'x' + Math.max(90, b.clientHeight) !== lastW) drawPiano(true); });
 pianoRO.observe($('pscroll'));
 
@@ -1070,5 +1119,8 @@ function start(d) {
   if (store.get('cadran.midi', 0)) initMidi();
   if (!store.get('cadran.intro', 0)) showIntro(0);
 }
+document.addEventListener('visibilitychange', () => { if (playing()) pump(); });
 window.claude?.hot?.snapshot?.(() => { const o = {}; for (const k of Object.keys(S0)) o[k] = S[k]; o.build = S.build; o.draft = DRAFT && { id: DRAFT.id, nm: DRAFT.nm, st: DRAFT.st }; o.prevProg = S.prevProg; return o; });
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+// Hors ligne : l'application et les pianos déjà entendus restent disponibles sans connexion.
+try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch (e) {}

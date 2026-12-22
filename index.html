@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cadran harmonique</title>
-<meta name="claude:search" content="Cadran harmonique interactif pour apprendre les progressions d'accords au piano, sur un seul écran : le cadran des degrés en haut, l'accord en cours à côté, le clavier avec notes et doigtés en bas, et tous les réglages dans un panneau déroulant. Huit modes dont le blues, piano de synthèse, métronome, swing, modes Jouer, En rythme, Technique, Oreille et Harmoniser, séance guidée, lecture sur portée, qui valident ce que l'on joue au clavier MIDI ou d'ordinateur, suivi de progression et créateur de progressions. Aussi appelé roue des accords, chord wheel.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<meta name="claude:search" content="Cadran harmonique interactif pour apprendre les progressions d'accords au piano, sur un seul écran : le cadran des degrés en haut, l'accord en cours à côté, le clavier avec notes et doigtés en bas, et tous les réglages dans un panneau déroulant. Huit modes dont le blues, pianos enregistrés (à queue et droit), métronome, swing, modes Jouer, En rythme, Technique, Oreille et Harmoniser, séance guidée, lecture sur portée, qui valident ce que l'on joue au clavier MIDI ou d'ordinateur, suivi de progression et créateur de progressions. Aussi appelé roue des accords, chord wheel.">
+<meta name="theme-color" content="#07090d">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -44,7 +45,13 @@
       <label>Main droite <select id="rhr"><option value="hold">Tenue</option><option value="charl">Charleston (1 et 2+)</option><option value="pump">Pompe (2 et 4)</option></select></label>
       <label><input type="checkbox" id="eighths"> Main gauche en croches</label>
       <label><input type="checkbox" id="swing"> Swing</label>
-      <label>Son <select id="sound"><option value="piano">Piano</option><option value="ep">Piano électrique</option></select></label>
+    </div></details>
+    <details open><summary>Son</summary><div class="opt">
+      <label>Instrument <select id="sound"><option value="grand">Piano à queue (Yamaha C5)</option><option value="upright">Piano droit (Kawai)</option><option value="ep">Piano électrique</option></select></label>
+      <label>Volume <input type="range" id="vol" min="0" max="100" step="5" value="80"> <span id="volv">80</span> %</label>
+      <label>Acoustique <select id="room"><option value="sec">Studio (sec)</option><option value="salon">Salon</option><option value="salle">Salle de concert</option></select></label>
+      <label><input type="checkbox" id="sus" checked> Pédale : accords liés</label>
+      <span id="sndSt" class="hint" role="status"></span>
     </div></details>
     <details open><summary>Jeu</summary><div class="opt">
       <label>Voicing <select id="voicing"><option value="close">Serré (renversements)</option><option value="shell">Shell : tierce + septième</option><option value="rootless">Sans fondamentale (jazz)</option><option value="open">Ouvert (drop 2)</option></select></label>
@@ -80,7 +87,8 @@
       <p class="hint"><b>Couleurs du cadran</b> <span><i style="background:var(--T)"></i>tonique</span> <span><i style="background:var(--S)"></i>sous-dominante</span> <span><i style="background:var(--D)"></i>dominante</span> <span><i style="background:var(--X)"></i>hors gamme (anneau intérieur)</span></p>
       <p class="hint"><b>Clavier</b> <span><i style="background:#7aa8ff"></i>main gauche</span> <span><i style="background:#5fe3c2"></i>main droite</span> <span><i style="background:#ff8fd0"></i>mélodie</span> <span><i style="background:#ffd35c"></i>tes notes justes</span> <span><i style="background:#ff5d6c"></i>notes fausses</span> <span><i class="nx"></i>accord suivant (trait plein : note à garder)</span> · chiffres = doigts, 1 pouce à 5 auriculaire</p>
     </div>
-    <p class="hint">Raccourcis : espace pour lecture/pause, flèches pour avancer ou reculer, Échap pour fermer ce panneau. Clavier d'ordinateur (AZERTY) : Q S D F G H J K L M pour les blanches à partir de C4, Z E T Y U O P pour les noires, W et X pour changer d'octave. <span id="koct"></span> Sur iPhone, coupe le mode silencieux pour avoir le son. <button class="link" id="introBtn">Revoir la présentation</button></p>
+    <p class="hint">Raccourcis : espace pour lecture/pause, flèches pour avancer ou reculer, Échap pour fermer ce panneau. Clavier d'ordinateur (AZERTY) : Q S D F G H J K L M pour les blanches à partir de C4, Z E T Y U O P pour les noires, W et X pour changer d'octave. <span id="koct"></span> Pas de son sur iPhone ? Coupe le mode silencieux. <button class="link" id="introBtn">Revoir la présentation</button></p>
+    <p class="hint">Pianos : <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" rel="noopener" target="_blank">Salamander Grand Piano</a> d'Alexander Holm (<a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener" target="_blank">CC BY 3.0</a>, modifié : égalisé et raccourci) et <a href="https://github.com/freepats/upright-piano-KW" rel="noopener" target="_blank">Upright Piano KW</a> de FreePats (CC0).</p>
   </div>
 
   <div class="dpane" data-pane="prog" role="tabpanel" aria-labelledby="tab-prog" hidden>

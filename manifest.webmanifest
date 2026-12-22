@@ -1,0 +1,12 @@
+{
+  "name": "Cadran harmonique",
+  "short_name": "Cadran",
+  "description": "Apprendre les progressions d'accords au piano.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#07090d",
+  "theme_color": "#07090d",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
