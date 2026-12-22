@@ -75,6 +75,12 @@ describe('appareil', PAR, () => {
     assert.match(await text(p, '#micSt'), /refusé/); await p.click('#dclose'); await chord(p, DO); assert.deepEqual(p.errs, []);
   });
 
+  test('aucune sortie son : la lecture figée est signalée', { skip: BROWSER !== 'chromium' && 'horloge simulée dans Chromium seulement' }, async () => {
+    const init = () => { Object.defineProperty(BaseAudioContext.prototype, 'currentTime', { get: () => 0 }); };
+    const p = await app({ play: 'listen', sound: 'ep' }, {}, { init }); await p.click('#play'); await p.waitForTimeout(3300);
+    assert.match(await text(p, '#fb'), /son ne démarre pas/); assert.equal(await text(p, '#play'), 'Lecture'); assert.deepEqual(p.errs, []);
+  });
+
   test('partage : lien reçu montré, puis ajouté sur accord', async () => {
     const h = toHash({ nm: '<img src=x onerror=alert(1)>', mode: 'minor', ton: 9, beats: 4, song: 1, st: [[1, 'min'], [6, 'maj'], [3, 'maj'], [7, 'maj']] }), c = await context(settings()), p = await open(c, url() + h);
     const count = async () => Object.keys(await db(p, 'custom')).length, visit = async u => { await p.goto(url() + 'icon.svg'); await p.goto(u); await ready(p); };

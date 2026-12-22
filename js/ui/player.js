@@ -66,6 +66,8 @@ export function tStart(countIn) {
   G.EV = []; G.SO = []; S.solo = { n: 0, ok: 0, last: -9 };
   Object.assign(TR, { on: true, done: false, first: true, bpm: S.bpm, ton: S.tonic, tour: { ...zero(), ton: S.tonic, bpm: S.bpm }, next: AU.now() + 0.08, step: 0, ci: S.idx, count: countIn && S.countin ? barLen() : 0, bt: 0, backT: null, L: tList() });
   TR.total = TR.count;
+  // Horloge audio figée (aucune sortie son, périphérique débranché) : le dire plutôt que de rester muet.
+  const w0 = WAIT, t0 = AU.now(); setTimeout(() => { if (w0 === WAIT && TR.on && AU.now() === t0) { tStop(); S.msg = 'Le son ne démarre pas : vérifie la sortie audio de l\'appareil, puis réessaie.'; drawStatus(); } }, 3000);
   TR.iv = setInterval(pump, 25); pump(); updateButtons();
 }
 export function tStop(silent, ring) {

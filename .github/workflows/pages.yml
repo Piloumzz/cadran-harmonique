@@ -42,6 +42,13 @@ jobs:
       # Aucun script d'installation de paquet n'est exécuté ; versions et empreintes viennent de package-lock.json.
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps "$BROWSER"
+      # Sans carte son, Firefox fige son horloge audio : on lui donne une sortie fictive.
+      - if: matrix.browser == 'firefox'
+        run: |
+          sudo apt-get install -y pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=muet
+          pactl set-default-sink muet
       - run: npm run e2e
   # Dépôt et publication dans deux jobs séparés : GitHub met parfois un instant à lister un artefact tout juste déposé,
   # et relancer la seule publication ne doit pas déposer le site une seconde fois.
