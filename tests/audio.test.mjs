@@ -61,5 +61,5 @@ test('pédale : chaque note tient jusqu\'au bout de l\'accord, sauf sur les ryth
 
 test('hors ligne : le cache liste tous les modules', () => {
   const sw = readFileSync(new URL('sw.js', root), 'utf8');
-  for (const f of readdirSync(new URL('js/', root))) assert.ok(sw.includes(`'${f.replace('.js', '')}'`), f);
+  for (const f of readdirSync(new URL('js/', root), { recursive: true })) if (f.endsWith('.js')) assert.ok(sw.includes(`'${f.replace('.js', '')}'`), f);
 });

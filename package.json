@@ -6,6 +6,10 @@
   "description": "Cadran interactif pour apprendre les progressions d'accords au piano.",
   "scripts": {
     "test": "node --test tests/theory.test.mjs tests/voicing.test.mjs tests/practice.test.mjs tests/audio.test.mjs tests/save.test.mjs tests/srs.test.mjs tests/grid.test.mjs",
+    "e2e": "node --test tests/e2e/sauvegarde.e2e.mjs tests/e2e/jouer.e2e.mjs && node --test tests/e2e/tempo.e2e.mjs",
     "start": "python3 -m http.server 8000"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
   }
 }
