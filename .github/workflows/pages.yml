@@ -7,8 +7,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
@@ -21,18 +19,37 @@ jobs:
         with:
           node-version: 22
       - run: npm test
-  deploy:
+  # Dépôt et publication dans deux jobs séparés : GitHub met parfois un instant à lister un artefact tout juste déposé,
+  # et relancer la seule publication ne doit pas déposer le site une seconde fois.
+  build:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.nom.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@v4
+      # Un nom par tentative : « Re-run all jobs » ne crée pas de doublon.
+      - id: nom
+        run: echo "artifact=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: ${{ steps.nom.outputs.artifact }}
+          path: .
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    # Seul ce job a le droit de publier.
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: .
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact }}
