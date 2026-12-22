@@ -15,6 +15,8 @@ export const Q = {
   dim:      { cat: 'Triades',    lb: 'diminué',       sym: '°',       low: 1, suf: '°',       t: [[0,0],[3,2],[6,4]] },
   aug:      { cat: 'Triades',    lb: 'augmenté',      sym: '+',       low: 0, suf: '+',       t: [[0,0],[4,2],[8,4]] },
   sus4:     { cat: 'Triades',    lb: 'sus4',          sym: 'sus4',    low: 0, suf: 'sus4',    t: [[0,0],[5,3],[7,4]] },
+  sus2:     { cat: 'Triades',    lb: 'sus2',          sym: 'sus2',    low: 0, suf: 'sus2',    t: [[0,0],[2,1],[7,4]] },
+  add9:     { cat: 'Triades',    lb: 'add9',          sym: 'add9',    low: 0, suf: 'add9',    t: [[0,0],[4,2],[7,4],[14,1]] },
   maj6:     { cat: 'Septièmes',  lb: '6',             sym: '6',       low: 0, suf: '6',       t: [[0,0],[4,2],[7,4],[9,5]],  rl: [[4,2],[7,4],[9,5],[14,1]] },
   m6:       { cat: 'Septièmes',  lb: 'm6',            sym: 'm6',      low: 1, suf: '6',       t: [[0,0],[3,2],[7,4],[9,5]],  rl: [[3,2],[7,4],[9,5],[14,1]] },
   maj7:     { cat: 'Septièmes',  lb: 'maj7',          sym: 'maj7',    low: 0, suf: 'maj7',    t: [[0,0],[4,2],[7,4],[11,6]], rl: [[4,2],[7,4],[11,6],[14,1]] },
@@ -24,6 +26,7 @@ export const Q = {
   dim7:     { cat: 'Septièmes',  lb: '°7',            sym: '°7',      low: 1, suf: '°7',      t: [[0,0],[3,2],[6,4],[9,6]],  rl: [[3,2],[6,4],[9,6],[12,0]] },
   mmaj7:    { cat: 'Septièmes',  lb: 'm(maj7)',       sym: 'm(maj7)', low: 1, suf: '(maj7)',  t: [[0,0],[3,2],[7,4],[11,6]], rl: [[3,2],[7,4],[11,6],[14,1]] },
   maj7s5:   { cat: 'Septièmes',  lb: 'maj7♯5',        sym: 'maj7♯5',  low: 0, suf: 'maj7♯5',  t: [[0,0],[4,2],[8,4],[11,6]], rl: [[4,2],[8,4],[11,6],[14,1]] },
+  dom7s5:   { cat: 'Septièmes',  lb: '7♯5',           sym: '7♯5',     low: 0, suf: '7♯5',     t: [[0,0],[4,2],[8,4],[10,6]], rl: [[4,2],[8,4],[10,6],[14,1]] },
   dom7sus4: { cat: 'Septièmes',  lb: '7sus4',         sym: '7sus4',   low: 0, suf: '7sus4',   t: [[0,0],[5,3],[7,4],[10,6]], rl: [[5,3],[7,4],[10,6],[14,1]] },
   maj9:     { cat: 'Extensions', lb: 'maj9',          sym: 'maj9',    low: 0, suf: 'maj9',    t: [[0,0],[4,2],[7,4],[11,6],[14,1]], rl: [[4,2],[7,4],[11,6],[14,1]] },
   m9:       { cat: 'Extensions', lb: 'm9',            sym: 'm9',      low: 1, suf: '9',       t: [[0,0],[3,2],[7,4],[10,6],[14,1]], rl: [[3,2],[7,4],[10,6],[14,1]] },
@@ -68,31 +71,42 @@ export function pcName(it, pc, mode) {
   const t = it.sp.get(pc);
   return t ? nmL(t.l, t.a) : genName(pc + 60, mode).replace(/-?\d+$/, '');
 }
-export const cname = (it, mode) => pcName(it, it.root, mode) + (cfg.sol && Q[it.q].sym ? ' ' : '') + Q[it.q].sym;
+export const cname = (it, mode) => pcName(it, it.root, mode) + (cfg.sol && Q[it.q].sym ? ' ' : '') + Q[it.q].sym + (it.bp === null || it.bp === undefined ? '' : '/' + pcName(it, it.bp, mode));
 
-// Construit l'accord d'une étape [degré, qualité, altération, note, durée] dans un mode et une tonalité.
-export function mk(md, ton, [d, q, alt = 0, note = '', len = 1]) {
+// Construit l'accord d'une étape [degré, qualité, altération, note, durée, basse] dans un mode et une tonalité.
+// basse : [degré, altération] pour un accord renversé ou une basse étrangère (C/E), sinon la fondamentale.
+export function mk(md, ton, [d, q, alt = 0, note = '', len = 1, bs]) {
   const M = MODES[md], qd = Q[q], rl = (ton.l + d - 1) % 7, rp = mod12(ton.pc + M.iv[d - 1] + alt), sp = new Map();
   const tone = ([iv, lo]) => { const pc = mod12(rp + iv), l = (rl + lo) % 7; if (!sp.has(pc)) sp.set(pc, { l, a: accOf(l, pc) }); return pc; };
   const tones = qd.t.map(tone), tl = qd.t.map(x => x[1]);
-  const rlp = qd.rl ? qd.rl.map(tone) : null;
+  let rlp = qd.rl ? qd.rl.map(tone) : null, bp = null;
   const third = qd.t.find(x => x[1] === 2) || qd.t[1];
   const top = qd.t.find(x => x[1] === 6) || qd.t.find(x => x[1] === 5) || qd.t[2];
-  const sh = [third, top].map(tone);
+  const gt = [third, top].map(tone);
+  let sh = gt;
   let close = tones.slice();
   if (close.length > 4) {
     close = close.slice(1);
     if (close.length > 4) { const i = tl.slice(1).indexOf(4); if (i >= 0) close.splice(i, 1); }
+  }
+  if (bs) {
+    const l = (ton.l + bs[0] - 1) % 7, pc = mod12(ton.pc + M.iv[bs[0] - 1] + (bs[1] || 0));
+    // La main gauche tient la basse : la fondamentale passe à droite.
+    if (pc !== rp) {
+      bp = pc; if (!sp.has(pc)) sp.set(pc, { l, a: accOf(l, pc) });
+      sh = [rp, ...gt]; rlp = null;
+      if (tones.length > 4) close = [rp, ...gt, tones[tones.length - 1]];
+    }
   }
   const sc = new Set([...M.iv, ...M.ex].map(v => mod12(ton.pc + v)));
   const dia = tones.every(p => sc.has(p));
   let rd = M.iv[d - 1] + alt - MAJ[d - 1]; rd = mod12(rd + 6) - 6;
   const r = ROM[d - 1];
   return {
-    d, q, alt, root: rp, tones, tl, close, sp, rlp, sh, len,
-    rom: (rd < 0 ? '♭'.repeat(-rd) : rd > 0 ? '♯'.repeat(rd) : '') + (qd.low ? r.toLowerCase() : r) + qd.suf,
+    d, q, alt, root: rp, tones, tl, close, sp, rlp, sh, gt, sc, bp, len,
+    rom: (rd < 0 ? '♭'.repeat(-rd) : rd > 0 ? '♯'.repeat(rd) : '') + (qd.low ? r.toLowerCase() : r) + qd.suf + (bp === null ? '' : '/' + (bs[1] < 0 ? '♭' : bs[1] > 0 ? '♯' : '') + bs[0]),
     f: dia ? M.fn[d - 1] : 'X',
     role: note || (dia ? M.ro[d - 1] : 'emprunt'),
-    step: [d, q, alt, note, len]
+    step: bp === null ? [d, q, alt, note, len] : [d, q, alt, note, len, bs]
   };
 }

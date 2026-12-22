@@ -10,32 +10,70 @@ permissions:
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
+# Actions épinglées par empreinte : un tag peut être déplacé vers un autre code, une empreinte non. Dependabot propose les mises à jour.
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - run: npm test
+  # Les scénarios dans un vrai navigateur, avec un faux clavier MIDI. webkit est le moteur de Safari.
+  navigateur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      # Aucun script d'installation de paquet n'est exécuté ; versions et empreintes viennent de package-lock.json.
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps "$BROWSER"
+      # Sans carte son, Firefox fige son horloge audio : on lui donne une sortie fictive.
+      - if: matrix.browser == 'firefox'
+        run: |
+          sudo apt-get install -y pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=muet
+          pactl set-default-sink muet
+      - run: npm run e2e
   # Dépôt et publication dans deux jobs séparés : GitHub met parfois un instant à lister un artefact tout juste déposé,
   # et relancer la seule publication ne doit pas déposer le site une seconde fois.
   build:
-    needs: test
+    needs: [test, navigateur]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       artifact: ${{ steps.nom.outputs.artifact }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      # Seuls les fichiers utiles sont publiés, avec l'empreinte de chacun dans sw.js.
+      - run: node tools/build.mjs site
       # Un nom par tentative : « Re-run all jobs » ne crée pas de doublon.
       - id: nom
         run: echo "artifact=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           name: ${{ steps.nom.outputs.artifact }}
-          path: .
+          path: site
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -48,8 +86,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
         with:
           artifact_name: ${{ needs.build.outputs.artifact }}

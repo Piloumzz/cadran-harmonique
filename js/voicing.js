@@ -36,29 +36,69 @@ export function bassOf(prev, pc) {
   return b;
 }
 
-// o = { voicing, lh, inv }
+// Quinte réelle de l'accord en demi-tons : diminuée (6), juste (7) ou augmentée (8).
+export const fifthOf = c => { const i = c.tl.indexOf(4); return i < 0 ? 7 : mod12(c.tones[i] - c.root); };
+// Avec une basse imposée (C/E) : la note de l'accord la plus stable au-dessus d'elle.
+const overBass = c => (c.bp ?? null) === null ? fifthOf(c) : [7, 8, 6, 9, 5, 4, 3, 10].find(i => c.tones.includes(mod12(c.bp + i))) ?? 7;
+// Drop 2 : la note descendue doit tenir sous la main gauche avec la basse, sans frotter contre elle (au moins une tierce, ou l'octave).
+const dropFits = (note, root, span) => { const d = mod12(note - root); return d === 0 || d >= 3 || d + 12 <= span; };
+function dropBass(prev, note, root, span) {
+  const ref = prev ?? 41; let b = null;
+  for (let m = note - span; m <= note; m++) if (mod12(m) === root && (m === note || note - m >= 3) && (b === null || Math.abs(m - ref) < Math.abs(b - ref))) b = m;
+  return b;
+}
+
+// o = { voicing, lh, inv, span } ; span : écart maximal de la main gauche en demi-tons (12 = octave)
 export function voiceChord(c, prev, o) {
-  const st = o.lh === 'stride', lo = st ? 60 : 55, hi = lo + 12, cen = lo + 10;
+  if (o.voicing === 'mel') return voiceMelody(c, prev);
+  const br = c.bp ?? c.root;
+  const st = o.lh === 'stride', lo = st ? 60 : 55, hi = lo + 12, cen = lo + 10, span = Math.max(12, +o.span || 12);
+  // En stride, la main gauche saute déjà entre la basse et l'accord : elle ne peut pas tenir une note de plus.
+  const open = o.voicing === 'open' && !st, fits = v => v.length >= 3 && dropFits(v[v.length - 2], br, span);
   const set = o.voicing === 'shell' ? c.sh : (o.voicing === 'rootless' && c.rlp) ? c.rlp : c.close;
   const inv = o.inv !== undefined && o.inv !== 'auto' && (o.voicing === 'close' || o.voicing === 'open') ? +o.inv : null;
   const flt = inv === null ? null : v => mod12(v[0]) === c.close[Math.min(inv, c.close.length - 1)];
-  const core = best(prev ? prev.core : null, set, lo, hi, cen, flt);
+  const both = open && flt && stacks(set, lo, hi).some(v => flt(v) && fits(v)) ? v => flt(v) && fits(v) : flt;
+  const core = best(prev ? prev.core : null, set, lo, hi, cen, open ? both || fits : flt);
   const rh = core.slice(); let drop = [];
-  if (o.voicing === 'open' && rh.length >= 3) { const k = rh.length - 2; drop = [rh[k] - 12]; rh.splice(k, 1); }
-  const b = bassOf(prev ? prev.bass : null, c.root);
+  if (open && fits(rh)) { const k = rh.length - 2; drop = [rh[k] - 12]; rh.splice(k, 1); }
+  const pb = prev ? prev.bass : null, b = drop.length ? dropBass(pb, drop[0], br, span) : bassOf(pb, br);
   let mid = [];
   if (st) {
     const j3 = c.tl.indexOf(2) >= 0 ? c.tl.indexOf(2) : 1, j7 = c.tl.indexOf(6) >= 0 ? c.tl.indexOf(6) : 2;
     mid = best(prev && prev.mid.length ? prev.mid : null, [c.tones[j3], c.tones[j7]], 47, 58, 53);
   }
-  const f5 = b + 7, oc = b + 12, top = rh[0], o2 = oc < top - 1 ? oc : b;
-  const show = o.lh === 'oct' ? (oc < top - 1 ? [b, oc] : [b])
+  const f5 = b + overBass(c), oc = b + 12, top = rh[0], octOK = oc < top - 1 && !drop.some(m => m !== oc && Math.abs(m - oc) < 3), o2 = octOK ? oc : b;
+  const show = o.lh === 'oct' ? (octOK ? [b, oc] : [b])
     : (o.lh === 'fifth' || o.lh === 'alt') ? [b, f5]
-    : o.lh === 'arp' ? (oc < top - 1 ? [b, f5, oc] : [b, f5])
+    : o.lh === 'arp' ? (octOK ? [b, f5, oc] : [b, f5])
     : [b, ...mid];
   drop = drop.filter(m => m > b);
   const lh = [...new Set([...show, ...drop])].filter(m => !rh.includes(m)).sort((x, y) => x - y);
-  return { ...c, core, rh, bass: b, mid, o2, show, drop, lh, rhf: [], lhf: [] };
+  return { ...c, core, rh, bass: b, f5, mid, o2, show, drop, lh, rhf: [], lhf: [] };
+}
+
+// Mélodie à droite, accord à gauche. La mélodie suit les notes guides (tierce, septième) et bouge le moins possible.
+function voiceMelody(c, prev) {
+  const slash = (c.bp ?? null) !== null, set = slash && !c.close.includes(c.bp) ? [c.bp, ...c.sh] : c.close;
+  const core = best(prev ? prev.core : null, set, 43, 55, 53, slash ? v => mod12(v[0]) === c.bp : null), top = core[core.length - 1], ref = prev ? prev.rh[0] : 76;
+  let m1 = null, bc = Infinity;
+  for (let m = Math.max(67, top + 2); m <= 82; m++) {
+    const pc = mod12(m); if (pc === c.root || !c.tones.includes(pc)) continue;
+    const k = Math.abs(m - ref) + (m === ref ? 2.5 : 0) + (c.gt.includes(pc) ? 0 : 1); if (k < bc) { bc = k; m1 = m; }
+  }
+  return { ...c, core, rh: [m1], bass: core[0], f5: core[0] + 7, mid: [], o2: core[0], show: core, drop: [], lh: core, hold: true, m2: null, rhf: [], lhf: [] };
+}
+// Deuxième note de chaque accord : un pas de gamme vers la note suivante, ou une autre note de l'accord si la mélodie ne bouge pas assez.
+export function passing(list) {
+  list.forEach((x, i) => {
+    if (!x.hold) return;
+    const a = x.rh[0], n = list[(i + 1) % list.length].rh[0], up = n >= a, low = x.lh[x.lh.length - 1];
+    const near = [...Array(9)].map((_, k) => n + (up ? -1 : 1) * (k + 1)).find(m => Math.abs(m - n) <= 2 && m !== a && x.sc.has(mod12(m)));
+    const alt = [3, 4, 5, -3, -4, -5, 2, -2].map(k => a + k).find(m => m > low + 1 && m <= 84 && x.tones.includes(mod12(m)));
+    x.m2 = Math.abs(n - a) >= 3 && near !== undefined ? near : alt ?? near ?? null;
+  });
+  return list;
 }
 
 // Doigtés : coût statique de chaque combinaison, puis Viterbi sur l'enchaînement.
@@ -126,8 +166,8 @@ export function strideFingers(x) {
 
 // Motifs : [pas de départ (en croches), notes, durée en croches]
 export function lhHits(it, steps, o) {
-  const b = it.bass, f5 = b + 7, h = [], nr = m => !it.rh.includes(m);
-  if (o.lh === 'oct' || o.lh === 'fifth') { h.push([0, it.lh, steps]); return h; }
+  const b = it.bass, f5 = it.f5, h = [], nr = m => !it.rh.includes(m);
+  if (it.hold || o.lh === 'oct' || o.lh === 'fifth') { h.push([0, it.lh, steps]); return h; }
   if (it.drop.length) h.push([0, it.drop, steps]);
   const unit = o.eighths ? 1 : 2;
   for (let s = 0, i = 0; s < steps; s += unit, i++) {
@@ -137,6 +177,7 @@ export function lhHits(it, steps, o) {
   return h;
 }
 export function rhHits(it, steps, o) {
+  if (it.hold) { const h = 2 * Math.ceil(steps / 4); return it.m2 && steps >= 4 ? [[0, it.rh, h], [h, [it.m2], steps - h]] : [[0, it.rh, steps]]; }
   if (o.rhr === 'charl') {
     const h = [];
     for (let s = 0; s < steps; s += 8) { h.push([s, it.rh, Math.min(3, steps - s)]); if (s + 3 < steps) h.push([s + 3, it.rh, Math.min(5, steps - s - 3)]); }
@@ -151,12 +192,13 @@ export function rhHits(it, steps, o) {
 }
 // Pédale : enfoncée à chaque accord et changée juste après le suivant, chaque note sonne donc jusqu'au bout de l'accord.
 // Pas de pédale sur les rythmes piqués (charleston, pompe, stride) : elle les noierait.
-export const pedalled = o => !!o.sus && o.rhr === 'hold' && o.lh !== 'stride';
+export const pedalled = o => !!o.sus && o.voicing !== 'mel' && o.rhr === 'hold' && o.lh !== 'stride';
 export const sustain = (hits, steps) => hits.map(([s, n]) => [s, n, steps - s]);
 
 export function posLabel(it, o) {
-  const DN = { 0: 'fondamentale', 1: 'neuvième', 2: 'tierce', 3: it.q.includes('sus4') ? 'quarte' : 'onzième', 4: 'quinte', 5: it.tones.length > 4 ? 'treizième' : 'sixte', 6: 'septième' };
+  const DN = { 0: 'fondamentale', 1: it.q === 'sus2' ? 'seconde' : 'neuvième', 2: 'tierce', 3: it.q.includes('sus4') ? 'quarte' : 'onzième', 4: 'quinte', 5: it.tones.length > 4 ? 'treizième' : 'sixte', 6: 'septième' };
   const nameOf = m => { const j = it.tones.indexOf(mod12(m)); return j >= 0 ? DN[it.tl[j]] : ''; };
+  if (it.hold) return `mélodie : ${nameOf(it.rh[0])} à droite ; accord complet à gauche, ${nameOf(it.lh[0]) || 'basse étrangère'} en bas`;
   if (o.voicing === 'shell') return 'shell : ' + it.rh.map(nameOf).join(' + ') + ' à droite, fondamentale à gauche';
   if (o.voicing === 'rootless' && it.rlp) {
     const low = nameOf(it.rh[0]);
@@ -165,5 +207,5 @@ export function posLabel(it, o) {
   const low = it.core[0], j = it.tones.indexOf(mod12(low));
   if (it.tones.length > 4) return '4 sons sans fondamentale (elle est à gauche), ' + nameOf(low) + ' en bas';
   const nm = ['état fondamental', '1er renversement', '2e renversement', '3e renversement'][j] || '';
-  return (o.voicing === 'open' ? 'drop 2, à partir du ' : '') + nm + (o.voicing === 'rootless' ? ' (triade : voicing serré)' : '');
+  return (it.drop.length || o.voicing === 'open' && it.rh.length < it.core.length ? 'drop 2, à partir du ' : '') + nm + (o.voicing === 'rootless' ? ' (triade : voicing serré)' : '');
 }
