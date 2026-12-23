@@ -11,26 +11,30 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<button class="gear" id="menuBtn" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 6h10a2 2 0 1 0 4 0h2v2h-2a2 2 0 1 0-4 0H4zm0 5h4a2 2 0 1 0 4 0h8v2h-8a2 2 0 1 0-4 0H4zm0 5h12a2 2 0 1 0 4 0v2a2 2 0 1 0-4 0H4z"/></svg>Réglages</button>
+<div class="amb" data-f="T"></div><div class="amb" data-f="S"></div><div class="amb" data-f="D"></div><div class="amb" data-f="X"></div>
+<button class="gear glass" id="menuBtn" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 6h10a2 2 0 1 0 4 0h2v2h-2a2 2 0 1 0-4 0H4zm0 5h4a2 2 0 1 0 4 0h8v2h-8a2 2 0 1 0-4 0H4zm0 5h12a2 2 0 1 0 4 0v2a2 2 0 1 0-4 0H4z"/></svg>Réglages</button>
 
-<div id="drawer" class="drawer" hidden>
-  <div class="dtabs" role="tablist" aria-label="Panneau des réglages">
+<div id="drawer" class="drawer glass" role="region" aria-label="Réglages" inert>
+  <div class="dtabs">
+    <div class="seg" id="tabs" role="tablist" aria-label="Panneau des réglages">
     <button role="tab" id="tab-set" data-tab="set" aria-selected="true">Réglages</button>
     <button role="tab" id="tab-prog" data-tab="prog" aria-selected="false">Progressions</button>
     <button role="tab" id="tab-stats" data-tab="stats" aria-selected="false">Progrès</button>
-    <button class="btn x" id="dclose" aria-label="Fermer le panneau">×</button>
+    </div>
+    <button class="btn round" id="dclose" aria-label="Fermer le panneau"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
   </div>
+  <div class="dbody" id="dbody">
 
   <div class="dpane" data-pane="set" role="tabpanel" aria-labelledby="tab-set">
     <div class="grp">
-      <div class="seg" id="modes" role="group" aria-label="Mode d'utilisation">
+      <div class="seg three" id="modes" role="group" aria-label="Mode d'utilisation">
         <button data-m="listen">Écouter</button><button data-m="practice">Jouer</button><button data-m="rhythm">En rythme</button><button data-m="tech">Technique</button><button data-m="ear">Oreille</button><button data-m="harmo">Harmoniser</button>
       </div>
+      <div class="seg six" id="ton" role="group" aria-label="Tonalité"></div>
       <div class="opt">
+        <button class="btn" id="rnd">Tonalité au hasard</button>
         <label>Mode <select id="mode"></select></label>
-        <label>Tonalité <select id="ton"></select></label>
-        <button class="btn" id="rnd">Au hasard</button>
-        <label>Progression <select id="prog"></select></label>
+                <label>Progression <select id="prog"></select></label>
         <label>Préréglage <select id="preset"></select></label>
         <button class="btn" id="sessBtn">Séance guidée (15 min)</button>
       </div>
@@ -61,6 +65,7 @@
       <label><input type="checkbox" id="names" checked> Noms sur le clavier</label>
       <label><input type="checkbox" id="ahead" checked> Annoncer l'accord suivant</label>
       <label><input type="checkbox" id="staff"> Afficher la portée</label>
+      <label>Opacité du verre <input type="range" id="glass" min="10" max="90" value="42"> <span id="glassv">42</span> %</label>
     </div></details>
     <details open><summary>Entraînement</summary><div class="opt">
       <label data-for="tech">Exercice <select id="exo"><option value="scale">Gamme du mode</option><option value="harm">Gamme mineure harmonique</option><option value="arp">Arpège de tonique</option></select></label>
@@ -105,33 +110,39 @@
   <div class="dpane" data-pane="stats" role="tabpanel" aria-labelledby="tab-stats" hidden>
     <section id="stats"><div id="statsBody"></div></section>
   </div>
+  </div>
 </div>
 
 <main class="stage">
   <section class="hud" id="now" aria-label="Accord en cours">
     <button class="ctx" id="sum" aria-controls="drawer"></button>
     <div class="sess" id="sess" hidden><span id="sessT"></span><button class="link" id="sessN"></button><button class="link" id="sessX">Arrêter</button></div>
-    <div aria-live="polite"><div id="name" class="disp"></div><div id="meta"></div></div>
+    <div aria-live="polite"><span id="nameSr" class="sr"></span><div id="name" class="disp" aria-hidden="true"></div><div id="meta"></div></div>
     <div class="detail" id="rows"></div>
     <div id="staffBox" hidden></div>
-    <div id="fb" class="toast" aria-live="polite" hidden></div>
+    <div id="fb" class="toast glass" aria-live="polite" hidden></div>
   </section>
   <section id="wheelBox" aria-label="Cadran des accords">
-    <svg id="wheel" viewBox="0 0 400 400" role="img" aria-label="Cadran des degrés de la tonalité">
-      <defs><filter id="gl" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="9"/></filter></defs>
-      <g id="ring"></g><g id="lines"></g>
-      <g id="hand"><line x1="200" y1="200" x2="200" y2="84" stroke-width="12" stroke-linecap="round" opacity=".35" filter="url(#gl)"/><line x1="200" y1="200" x2="200" y2="84" stroke-width="5" stroke-linecap="round"/></g>
-      <circle cx="200" cy="200" r="9" fill="#e9eef5"/>
-      <g id="nodes"></g>
-    </svg>
+    <div class="dial" id="dial">
+      <div class="rip"></div><div class="rip"></div><div class="rip"></div>
+      <div class="plate"></div>
+      <svg viewBox="0 0 400 400" aria-hidden="true"><g id="ring"></g><g id="lines"></g></svg>
+      <div id="nodes"></div>
+      <svg id="handBox" class="off" viewBox="0 0 400 400" aria-hidden="true">
+        <g id="hand"><line x1="200" y1="200" x2="200" y2="96" stroke-width="13" opacity=".22"/><line x1="200" y1="200" x2="200" y2="96" stroke-width="5"/></g>
+        <circle id="hub" cx="200" cy="200" r="9" fill="#eef2f7"/>
+      </svg>
+      <div id="drop" class="off"></div>
+      <div id="labels" aria-hidden="true"></div>
+    </div>
     <p class="hint" id="buildHint" hidden>Mode création : touche les accords du cadran pour les ajouter.</p>
   </section>
 </main>
 
-<div class="dock">
+<div class="dock glass">
   <div class="transport">
     <button class="btn round" id="prev" aria-label="Accord précédent"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 6h2v12H7zm3.5 6L18 6v12z"/></svg></button>
-    <button class="btn main" id="play">Lecture</button>
+    <button class="btn main" id="play"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path id="ico" fill="currentColor" d="M8 5L13.5 8.5L13.5 15.5L8 19ZM13.5 8.5L19 12L19 12L13.5 15.5Z" data-go="path(&quot;M8 5L13.5 8.5L13.5 15.5L8 19ZM13.5 8.5L19 12L19 12L13.5 15.5Z&quot;)" data-stop="path(&quot;M7 5L10.5 5L10.5 19L7 19ZM13.5 5L17 5L17 19L13.5 19Z&quot;)"/></svg><span id="playT">Lecture</span></button>
     <button class="btn round" id="next" aria-label="Accord suivant"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M15 6h2v12h-2zM6 6l7.5 6L6 18z"/></svg></button>
     <button class="btn ghost" id="again">Réécouter</button>
     <button class="btn ghost" id="clear" hidden>Effacer mes notes</button>
@@ -145,7 +156,7 @@
 </section>
 
 <div id="intro" class="intro" hidden>
-  <div class="ibox" role="dialog" aria-modal="true" aria-labelledby="ititle">
+  <div class="ibox glass" role="dialog" aria-modal="true" aria-labelledby="ititle">
     <p class="hint" id="istep"></p>
     <h2 id="ititle"></h2>
     <p id="itext"></p>

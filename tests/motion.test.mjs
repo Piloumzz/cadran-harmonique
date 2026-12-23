@@ -1,0 +1,38 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { Spring, springEase } from '../js/motion.js';
+import { lensMap } from '../js/glass.js';
+
+test('ressort : atteint sa cible en moins de 2 s, à 60 comme à 25 images par seconde', () => {
+  for (const [k, z] of [[95, 0.72], [120, 0.8], [130, 0.8], [160, 0.6]]) for (const dt of [1 / 60, 0.04]) {
+    const s = new Spring(0, k, z); s.to = 300; let t = 0, max = 0;
+    while (s.step(dt) && t < 5) { t += dt; max = Math.max(max, s.v); }
+    assert.equal(s.v, 300); assert.ok(t < 2, `${k} ${z} : ${t.toFixed(2)} s`); assert.ok(max < 345, `dépassement ${max}`);
+  }
+});
+
+test('ressort : changer de cible en route garde position et vitesse', () => {
+  const s = new Spring(0); s.to = 100; for (let i = 0; i < 6; i++) s.step(1 / 60);
+  const { v, d } = s; s.to = -50;
+  assert.ok(d > 0); assert.equal(s.v, v); assert.equal(s.d, d);
+  s.step(1 / 60); assert.ok(Math.abs(s.v - v) < 10);
+});
+
+test('courbe CSS : part de 0, finit à 1', () => {
+  const p = springEase(0.62, 11).match(/-?[\d.]+/g).map(Number);
+  assert.equal(p[0], 0); assert.equal(p.at(-1), 1); assert.ok(Math.abs(p.at(-2) - 1) < 0.01);
+});
+
+test('verre : centre immobile, bords opposés déformés en sens inverse', () => {
+  const { W, H, data } = lensMap(200, 60, 30, 15), at = (x, y) => [...data.slice((y * W + x) * 4, (y * W + x) * 4 + 2)];
+  assert.deepEqual([W, H], [200, 60]);
+  assert.deepEqual(at(100, 30), [128, 128]);
+  assert.ok(at(0, 30)[0] > 200 && at(199, 30)[0] < 56);
+  assert.ok(at(100, 0)[1] > 200 && at(100, 59)[1] < 56);
+});
+
+test('hors ligne : tous les modules sont dans la liste de sw.js', () => {
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  for (const f of readdirSync(new URL('../js/', import.meta.url))) assert.ok(sw.includes(`'${f.replace(/\.js$/, '')}'`), f);
+});
