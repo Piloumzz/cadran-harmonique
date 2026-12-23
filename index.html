@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cadran harmonique</title>
-<meta name="claude:search" content="Cadran harmonique interactif pour apprendre les progressions d'accords au piano, sur un seul écran : le cadran des degrés en haut, l'accord en cours à côté, le clavier avec notes et doigtés en bas, et tous les réglages dans un panneau déroulant. Huit modes dont le blues, pianos enregistrés (à queue et droit), métronome, swing, modes Jouer, En rythme, Technique, Oreille et Harmoniser, séance guidée, lecture sur portée, qui valident ce que l'on joue au clavier MIDI ou d'ordinateur, suivi de progression et créateur de progressions. Aussi appelé roue des accords, chord wheel.">
+<meta name="claude:search" content="Cadran harmonique interactif pour apprendre les progressions d'accords au piano, sur un seul écran : le cadran des degrés en haut, l'accord en cours à côté, le clavier avec notes et doigtés en bas, et une barre de réglages en haut à droite. Huit modes dont le blues, pianos enregistrés (à queue et droit), métronome, swing, modes Jouer, En rythme, Technique, Oreille et Harmoniser, séance guidée, lecture sur portée, qui valident ce que l'on joue au clavier MIDI ou d'ordinateur, suivi de progression et créateur de progressions. Aussi appelé roue des accords, chord wheel.">
 <meta name="theme-color" content="#07090d">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
@@ -19,6 +19,7 @@
   "./js/data.js": "./js/data.js?v=dev",
   "./js/glass.js": "./js/glass.js?v=dev",
   "./js/judge.js": "./js/judge.js?v=dev",
+  "./js/menu.js": "./js/menu.js?v=dev",
   "./js/motion.js": "./js/motion.js?v=dev",
   "./js/staff.js": "./js/staff.js?v=dev",
   "./js/technique.js": "./js/technique.js?v=dev",
@@ -29,110 +30,127 @@
 </head>
 <body>
 <div class="amb" data-f="T"></div><div class="amb" data-f="S"></div><div class="amb" data-f="D"></div><div class="amb" data-f="X"></div>
-<button class="gear glass" id="menuBtn" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 6h10a2 2 0 1 0 4 0h2v2h-2a2 2 0 1 0-4 0H4zm0 5h4a2 2 0 1 0 4 0h8v2h-8a2 2 0 1 0-4 0H4zm0 5h12a2 2 0 1 0 4 0v2a2 2 0 1 0-4 0H4z"/></svg>Réglages</button>
+<nav id="isle" class="glass" aria-label="Menu">
+  <button type="button" data-s="work" data-n="Mode de travail" title="Mode de travail" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="4" height="6" rx="2"/><rect x="17" y="14" width="4" height="6" rx="2"/></svg><span></span></button>
+  <button type="button" data-s="key" data-n="Tonalité" title="Tonalité" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="3.500" r="1.800" fill="currentColor"/><path d="M12 12V7"/></svg><span></span></button>
+  <button type="button" data-s="prog" data-n="Progression" title="Progression" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="17" r="2"/><circle cx="12" cy="7" r="2"/><circle cx="19" cy="15" r="2"/><path d="M6.200 15.300l4.600-6.600M13.400 8.500l4.200 5"/></svg><span></span></button>
+  <button type="button" data-s="tempo" data-n="Tempo" title="Tempo" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8l3 16H5z"/><path d="M12 15l5-9"/></svg><span></span></button>
+  <button type="button" data-s="sound" data-n="Son" title="Son" aria-label="Son" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l5 4V6L7 10z"/><path d="M16 9a4 4 0 010 6M18.500 6.500a8 8 0 010 11"/></svg></button>
+  <button type="button" data-s="play" data-n="Jeu et affichage" title="Jeu et affichage" aria-label="Jeu et affichage" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12V6.500a1.500 1.500 0 013 0V11m0-6a1.500 1.500 0 013 0v6m0-4.500a1.500 1.500 0 013 0V14a6 6 0 01-6 6c-3 0-4-1.500-6-5l-1-2a1.500 1.500 0 012.500-1.500L8 13"/></svg></button>
+  <button type="button" data-s="stats" data-n="Progrès" title="Progrès" aria-label="Progrès" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19v-6M12 19V5M19 19v-9"/></svg></button>
+</nav>
 
 <div id="drawer" class="drawer glass" role="region" aria-label="Réglages" inert>
-  <div class="dtabs">
-    <div class="seg" id="tabs" role="tablist" aria-label="Panneau des réglages">
-    <button role="tab" id="tab-set" data-tab="set" aria-selected="true">Réglages</button>
-    <button role="tab" id="tab-prog" data-tab="prog" aria-selected="false">Progressions</button>
-    <button role="tab" id="tab-stats" data-tab="stats" aria-selected="false">Progrès</button>
-    </div>
-    <button class="btn round" id="dclose" aria-label="Fermer le panneau"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
-  </div>
-  <div class="dbody" id="dbody">
-
-  <div class="dpane" data-pane="set" role="tabpanel" aria-labelledby="tab-set">
-    <div class="grp">
-      <div class="seg three" id="modes" role="group" aria-label="Mode d'utilisation">
-        <button data-m="listen">Écouter</button><button data-m="practice">Jouer</button><button data-m="rhythm">En rythme</button><button data-m="tech">Technique</button><button data-m="ear">Oreille</button><button data-m="harmo">Harmoniser</button>
+  <div class="dbody">
+    <div class="dpane" data-pane="work">
+      <div class="cards" id="modes" role="group" aria-label="Mode de travail">
+        <button type="button" data-m="listen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="4" height="6" rx="2"/><rect x="17" y="14" width="4" height="6" rx="2"/></svg><b>Écouter</b><span>Suivre l'aiguille</span></button>
+        <button type="button" data-m="practice"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M9 5v8M15 5v8M9 13v6M15 13v6"/></svg><b>Jouer</b><span>Valider au clavier</span></button>
+        <button type="button" data-m="rhythm"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8l3 16H5z"/><path d="M12 15l5-9"/></svg><b>En rythme</b><span>Sur le métronome</span></button>
+        <button type="button" data-m="tech"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18h4v-4h4v-4h4V6h4"/></svg><b>Technique</b><span>Gammes, arpèges</span></button>
+        <button type="button" data-m="ear"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9a5 5 0 0110 0c0 4-4 4.500-4 8a3 3 0 01-5 2"/><path d="M10 9.500a2 2 0 014 0"/></svg><b>Oreille</b><span>Trouver le degré</span></button>
+        <button type="button" data-m="harmo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg><b>Harmoniser</b><span>Sous une mélodie</span></button>
       </div>
-      <div class="seg six" id="ton" role="group" aria-label="Tonalité"></div>
       <div class="opt">
-        <button class="btn" id="rnd">Tonalité au hasard</button>
-        <label>Mode <select id="mode"></select></label>
-                <label>Progression <select id="prog"></select></label>
-        <label>Préréglage <select id="preset"></select></label>
-        <button class="btn" id="sessBtn">Séance guidée (15 min)</button>
+        <label data-for="tech">Exercice <select id="exo"><option value="scale">Gamme du mode</option><option value="harm">Gamme mineure harmonique</option><option value="arp">Arpège de tonique</option></select></label>
+        <label data-for="tech">Étendue <select id="oct"><option value="1">1 octave</option><option value="2">2 octaves</option></select></label>
+        <label data-for="practice rhythm tech">Mains <select id="hands"><option value="both">Les deux</option><option value="rh">Droite seule</option><option value="lh">Gauche seule</option></select></label>
+        <label data-for="practice rhythm tech">Aide <select id="help"><option value="all">Tout afficher</option><option value="name">Nom seul (pas de notes ni doigts)</option><option value="roman">Chiffre romain seul</option><option value="staff">Portée seule (lecture)</option></select></label>
+        <label data-for="practice rhythm">Validation <select id="valid"><option value="notes">Bonnes notes, n'importe quel renversement</option><option value="inv">Bon renversement, octave libre</option><option value="exact">Touches exactes affichées</option></select></label>
+        <label data-for="rhythm">Évaluer <select id="scope"><option value="full">Le motif complet</option><option value="first">Le premier temps seulement</option></select></label>
+        <label data-for="rhythm"><input type="checkbox" id="ramp" checked> Tempo progressif</label>
+        <label data-for="listen practice rhythm tech"><input type="checkbox" id="rndKey"> Nouvelle tonalité à chaque tour</label>
+        <label><input type="checkbox" id="weak" checked> Priorité aux tonalités faibles</label>
+        <label data-for="rhythm"><input type="checkbox" id="acc"> Accompagnement audible</label>
+        <label data-for="rhythm">Compensation <input type="range" id="lat" min="-150" max="150" step="5" value="0"> <span id="latv">0</span> ms</label>
+        <label data-for="ear">Questions <select id="earPool"><option value="dia">Les 7 accords du mode</option><option value="prog">Les accords de la progression</option></select></label>
+        <label data-for="ear">Longueur <select id="earLen"><option value="1">1 accord</option><option value="2">2 accords</option><option value="3">3 accords</option><option value="4">4 accords</option></select></label>
+        <label data-for="ear"><input type="checkbox" id="earMove" checked> Nouvelle tonalité toutes les 5 questions</label>
+        <label data-for="ear"><input type="checkbox" id="earInv" checked> Varier les renversements</label>
+        <label data-for="ear"><input type="checkbox" id="earCad" checked> Jouer la tonique avant</label>
+      </div>
+      <button class="btn" id="sessBtn">Séance guidée (15 min)</button>
+      <div class="opt"><label>Préréglage <select id="preset"></select></label></div>
+    </div>
+    <div class="dpane duo" data-pane="key" hidden>
+      <div class="fifths" id="ton" role="group" aria-label="Tonalité, dans l'ordre des quintes"><i class="bead"></i><div class="mid" aria-hidden="true"><b></b><span></span></div></div>
+      <div class="grp">
+        <div class="seg two" id="mode" role="group" aria-label="Mode"></div>
+        <button class="btn" id="rnd"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/></svg>Au hasard</button>
       </div>
     </div>
-    <details open><summary>Lecture</summary><div class="opt">
-      <label>Tempo <input type="range" id="bpm" min="40" max="180" value="70"> <span id="bpmv">70</span> BPM</label>
-      <label>Temps par accord <select id="beats"><option>2</option><option selected>4</option><option>8</option></select></label>
-      <label><input type="checkbox" id="metro" checked> Métronome</label>
-      <label><input type="checkbox" id="countin" checked> Décompte</label>
-      <label><input type="checkbox" id="loop" checked> Boucle</label>
-      <label><input type="checkbox" id="arp"> Arpégé</label>
-      <label>Main droite <select id="rhr"><option value="hold">Tenue</option><option value="charl">Charleston (1 et 2+)</option><option value="pump">Pompe (2 et 4)</option></select></label>
-      <label><input type="checkbox" id="eighths"> Main gauche en croches</label>
-      <label><input type="checkbox" id="swing"> Swing</label>
-    </div></details>
-    <details open><summary>Son</summary><div class="opt">
-      <label>Instrument <select id="sound"><option value="grand">Piano à queue (Yamaha C5)</option><option value="upright">Piano droit (Kawai)</option><option value="ep">Piano électrique</option></select></label>
-      <label>Volume <input type="range" id="vol" min="0" max="100" step="5" value="80"> <span id="volv">80</span> %</label>
-      <label>Acoustique <select id="room"><option value="sec">Studio (sec)</option><option value="salon">Salon</option><option value="salle">Salle de concert</option></select></label>
-      <label><input type="checkbox" id="sus" checked> Pédale : accords liés</label>
+    <div class="dpane" data-pane="prog" hidden>
+      <section id="about">
+        <h2 id="ptitle"></h2>
+        <p id="why"></p>
+        <p id="tip"></p>
+        <div class="acts" id="acts"></div>
+        <div id="xio"></div>
+        <div class="list" id="plist"></div>
+      </section>
+    </div>
+    <div class="dpane" data-pane="tempo" hidden>
+      <div class="bt">
+        <button type="button" class="rb" id="slower" aria-label="Ralentir">−</button><div><b id="bpmv">70</b><span>BPM</span></div><button type="button" class="rb" id="faster" aria-label="Accélérer">+</button>
+        <div class="btr"><input type="range" id="bpm" min="40" max="180" value="70" aria-label="Tempo">
+        <button type="button" class="btn" id="tap">Taper le tempo</button></div>
+      </div>
+      <div class="opt">
+        <label>Temps par accord <select id="beats"><option>2</option><option selected>4</option><option>8</option></select></label>
+      </div>
+      <div class="tgs">
+        <label class="tg"><input type="checkbox" id="metro" checked><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8l3 16H5z"/><path d="M12 15l5-9"/></svg></i>Métronome</label>
+        <label class="tg"><input type="checkbox" id="countin" checked><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8l3-2v12M15 6v12"/></svg></i>Décompte</label>
+        <label class="tg"><input type="checkbox" id="loop" checked><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3 3-3 3M4 11V9a3 3 0 013-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 01-3 3H4"/></svg></i>Boucle</label>
+        <label class="tg"><input type="checkbox" id="swing"><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15c3-8 6-8 8 0s5 0 8-6"/></svg></i>Swing</label>
+        <label class="tg"><input type="checkbox" id="arp"><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18l4-4 4-4 5-5"/><circle cx="5" cy="18" r="1.400" fill="currentColor"/><circle cx="11.500" cy="11.500" r="1.400" fill="currentColor"/><circle cx="18" cy="5" r="1.400" fill="currentColor"/></svg></i>Arpégé</label>
+      </div>
+    </div>
+    <div class="dpane" data-pane="sound" hidden>
+      <div class="opt">
+        <label>Volume <input type="range" id="vol" min="0" max="100" step="5" value="80"> <span id="volv">80</span> %</label>
+        <label>Instrument <select id="sound"><option value="grand">Piano à queue (Yamaha C5)</option><option value="upright">Piano droit (Kawai)</option><option value="ep">Piano électrique</option></select></label>
+        <label>Acoustique <select id="room"><option value="sec">Studio (sec)</option><option value="salon">Salon</option><option value="salle">Salle de concert</option></select></label>
+        <label><input type="checkbox" id="sus" checked> Pédale : accords liés</label>
+        <label><input type="checkbox" id="echo"> Faire sonner mes notes MIDI</label>
+      </div>
       <span id="sndSt" class="hint" role="status"></span>
-    </div></details>
-    <details open><summary>Jeu</summary><div class="opt">
-      <label>Voicing <select id="voicing"><option value="close">Serré (renversements)</option><option value="shell">Shell : tierce + septième</option><option value="rootless">Sans fondamentale (jazz)</option><option value="open">Ouvert (drop 2)</option></select></label>
-      <label>Renversement de départ <select id="inv"><option value="auto">Automatique</option><option value="0">État fondamental</option><option value="1">1er renversement</option><option value="2">2e renversement</option><option value="3">3e renversement</option></select></label>
-      <label>Main gauche <select id="lh"><option value="oct">Octave tenue</option><option value="fifth">Fondamentale + quinte</option><option value="alt">Basse / quinte alternées</option><option value="arp">Arpège 1-5-8-5</option><option value="stride">Stride simplifié</option></select></label>
-      <label>Notation <select id="sol"><option value="0">C D E</option><option value="1">Do Ré Mi</option></select></label>
-      <label><input type="checkbox" id="names" checked> Noms sur le clavier</label>
-      <label><input type="checkbox" id="ahead" checked> Annoncer l'accord suivant</label>
-      <label><input type="checkbox" id="staff"> Afficher la portée</label>
-      <label>Opacité du verre <input type="range" id="glass" min="10" max="90" value="42"> <span id="glassv">42</span> %</label>
-    </div></details>
-    <details open><summary>Entraînement</summary><div class="opt">
-      <label data-for="tech">Exercice <select id="exo"><option value="scale">Gamme du mode</option><option value="harm">Gamme mineure harmonique</option><option value="arp">Arpège de tonique</option></select></label>
-      <label data-for="tech">Étendue <select id="oct"><option value="1">1 octave</option><option value="2">2 octaves</option></select></label>
-      <label data-for="practice rhythm tech">Mains <select id="hands"><option value="both">Les deux</option><option value="rh">Droite seule</option><option value="lh">Gauche seule</option></select></label>
-      <label data-for="practice rhythm tech">Aide <select id="help"><option value="all">Tout afficher</option><option value="name">Nom seul (pas de notes ni doigts)</option><option value="roman">Chiffre romain seul</option><option value="staff">Portée seule (lecture)</option></select></label>
-      <label data-for="practice rhythm">Validation <select id="valid"><option value="notes">Bonnes notes, n'importe quel renversement</option><option value="inv">Bon renversement, octave libre</option><option value="exact">Touches exactes affichées</option></select></label>
-      <label data-for="rhythm">Évaluer <select id="scope"><option value="full">Le motif complet</option><option value="first">Le premier temps seulement</option></select></label>
-      <label data-for="rhythm"><input type="checkbox" id="ramp" checked> Tempo progressif</label>
-      <label data-for="listen practice rhythm tech"><input type="checkbox" id="rndKey"> Nouvelle tonalité à chaque tour</label>
-      <label><input type="checkbox" id="weak" checked> Priorité aux tonalités faibles</label>
-      <label data-for="rhythm"><input type="checkbox" id="acc"> Accompagnement audible</label>
-      <label data-for="rhythm">Compensation <input type="range" id="lat" min="-150" max="150" step="5" value="0"> <span id="latv">0</span> ms</label>
-      <label data-for="ear">Questions <select id="earPool"><option value="dia">Les 7 accords du mode</option><option value="prog">Les accords de la progression</option></select></label>
-      <label data-for="ear">Longueur <select id="earLen"><option value="1">1 accord</option><option value="2">2 accords</option><option value="3">3 accords</option><option value="4">4 accords</option></select></label>
-      <label data-for="ear"><input type="checkbox" id="earMove" checked> Nouvelle tonalité toutes les 5 questions</label>
-      <label data-for="ear"><input type="checkbox" id="earInv" checked> Varier les renversements</label>
-      <label data-for="ear"><input type="checkbox" id="earCad" checked> Jouer la tonique avant</label>
       <button class="btn" id="midiBtn">Connecter un clavier MIDI</button>
-      <label><input type="checkbox" id="echo"> Faire sonner mes notes MIDI</label>
-      <span id="midiSt" class="hint"></span>
-    </div></details>
-    <div class="grp leg">
+      <span id="midiSt" class="hint" role="status"></span>
+    </div>
+    <div class="dpane" data-pane="play" hidden>
+      <div class="opt">
+        <label>Voicing <select id="voicing"><option value="close">Serré (renversements)</option><option value="shell">Shell : tierce + septième</option><option value="rootless">Sans fondamentale (jazz)</option><option value="open">Ouvert (drop 2)</option></select></label>
+        <label>Renversement de départ <select id="inv"><option value="auto">Automatique</option><option value="0">État fondamental</option><option value="1">1er renversement</option><option value="2">2e renversement</option><option value="3">3e renversement</option></select></label>
+        <label>Main gauche <select id="lh"><option value="oct">Octave tenue</option><option value="fifth">Fondamentale + quinte</option><option value="alt">Basse / quinte alternées</option><option value="arp">Arpège 1-5-8-5</option><option value="stride">Stride simplifié</option></select></label>
+        <label>Main droite <select id="rhr"><option value="hold">Tenue</option><option value="charl">Charleston (1 et 2+)</option><option value="pump">Pompe (2 et 4)</option></select></label>
+        <label><input type="checkbox" id="eighths"> Main gauche en croches</label>
+      </div>
+      <h3>Affichage</h3>
+      <div class="opt">
+        <label>Notation <select id="sol"><option value="0">C D E</option><option value="1">Do Ré Mi</option></select></label>
+        <label><input type="checkbox" id="names" checked> Noms sur le clavier</label>
+        <label><input type="checkbox" id="ahead" checked> Annoncer l'accord suivant</label>
+        <label><input type="checkbox" id="staff"> Afficher la portée</label>
+        <label>Opacité du verre <input type="range" id="glass" min="10" max="90" value="42"> <span id="glassv">42</span> %</label>
+      </div>
+      <details><summary>Aide et crédits</summary><div class="grp">
+      <div class="grp leg">
       <p class="hint"><b>Couleurs du cadran</b> <span><i style="background:var(--T)"></i>tonique</span> <span><i style="background:var(--S)"></i>sous-dominante</span> <span><i style="background:var(--D)"></i>dominante</span> <span><i style="background:var(--X)"></i>hors gamme (anneau intérieur)</span></p>
       <p class="hint"><b>Clavier</b> <span><i style="background:#7aa8ff"></i>main gauche</span> <span><i style="background:#5fe3c2"></i>main droite</span> <span><i style="background:#ff8fd0"></i>mélodie</span> <span><i style="background:#ffd35c"></i>tes notes justes</span> <span><i style="background:#ff5d6c"></i>notes fausses</span> <span><i class="nx"></i>accord suivant (trait plein : note à garder)</span> · chiffres = doigts, 1 pouce à 5 auriculaire</p>
     </div>
-    <p class="hint">Raccourcis : espace pour lecture/pause, flèches pour avancer ou reculer, Échap pour fermer ce panneau. Clavier d'ordinateur (AZERTY) : Q S D F G H J K L M pour les blanches à partir de C4, Z E T Y U O P pour les noires, W et X pour changer d'octave. <span id="koct"></span> Pas de son sur iPhone ? Coupe le mode silencieux. <button class="link" id="introBtn">Revoir la présentation</button></p>
-    <p class="hint">Pianos : <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" rel="noopener" target="_blank">Salamander Grand Piano</a> d'Alexander Holm (<a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener" target="_blank">CC BY 3.0</a>, modifié : égalisé et raccourci) et <a href="https://github.com/freepats/upright-piano-KW" rel="noopener" target="_blank">Upright Piano KW</a> de FreePats (CC0).</p>
-  </div>
-
-  <div class="dpane" data-pane="prog" role="tabpanel" aria-labelledby="tab-prog" hidden>
-    <section id="about">
-      <h2 id="ptitle"></h2>
-      <p id="why"></p>
-      <p id="tip"></p>
-      <div class="acts" id="acts"></div>
-      <div id="xio"></div>
-      <div class="list" id="plist"></div>
-    </section>
-  </div>
-
-  <div class="dpane" data-pane="stats" role="tabpanel" aria-labelledby="tab-stats" hidden>
-    <section id="stats"><div id="statsBody"></div></section>
-  </div>
+      <p class="hint">Raccourcis : espace pour lecture/pause, flèches pour avancer ou reculer, Échap pour fermer ce panneau. Clavier d'ordinateur (AZERTY) : Q S D F G H J K L M pour les blanches à partir de C4, Z E T Y U O P pour les noires, W et X pour changer d'octave. <span id="koct"></span> Pas de son sur iPhone ? Coupe le mode silencieux. <button class="link" id="introBtn">Revoir la présentation</button></p>
+      <p class="hint">Pianos : <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" rel="noopener" target="_blank">Salamander Grand Piano</a> d'Alexander Holm (<a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener" target="_blank">CC BY 3.0</a>, modifié : égalisé et raccourci) et <a href="https://github.com/freepats/upright-piano-KW" rel="noopener" target="_blank">Upright Piano KW</a> de FreePats (CC0).</p>
+      </div></details>
+    </div>
+    <div class="dpane" data-pane="stats" hidden>
+      <section id="stats"><div id="statsBody"></div></section>
+    </div>
   </div>
 </div>
 
 <main class="stage">
   <section class="hud" id="now" aria-label="Accord en cours">
-    <button class="ctx" id="sum" aria-controls="drawer"></button>
     <div class="sess" id="sess" hidden><span id="sessT"></span><button class="link" id="sessN"></button><button class="link" id="sessX">Arrêter</button></div>
     <div aria-live="polite"><span id="nameSr" class="sr"></span><div id="name" class="disp" aria-hidden="true"></div><div id="meta"></div></div>
     <div class="detail" id="rows"></div>
