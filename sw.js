@@ -1,8 +1,8 @@
 // Hors ligne. Le code vient du réseau d'abord (toujours à jour), les sons et polices du cache d'abord (ils ne changent pas).
 // Si tu régénères samples/, change le numéro de SONS pour que les navigateurs les reprennent.
-const APP = 'cadran-app-1', SONS = 'cadran-sons-1';
+const APP = 'cadran-app-2', SONS = 'cadran-sons-1';
 const BASE = ['./', 'css/app.css', 'icon.svg', 'manifest.webmanifest', 'fonts/inter-latin-wght-normal.woff2', 'fonts/sora-latin-wght-normal.woff2',
-  ...['app', 'audio', 'bank', 'bank-data', 'coach', 'data', 'judge', 'staff', 'technique', 'theory', 'voicing'].map(f => `js/${f}.js`)];
+  ...['app', 'audio', 'bank', 'bank-data', 'coach', 'data', 'glass', 'judge', 'motion', 'staff', 'technique', 'theory', 'voicing'].map(f => `js/${f}.js`)];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(APP).then(c => c.addAll(BASE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

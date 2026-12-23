@@ -7,21 +7,23 @@ import * as CO from './coach.js';
 import { judge, partOf, legato, expected, matchHit, grade as gradeOf, tolOf, beatName } from './judge.js';
 import { EXOS, buildRun, signature, staffPos } from './technique.js';
 import { staffSVG } from './staff.js';
+import { Spring, loop, springEase, anim, rise, thumb, still } from './motion.js';
+import { refract } from './glass.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const LHC = '#7aa8ff', RHC = '#5fe3c2', OKC = '#ffd35c', BADC = '#ff5d6c', OLDC = '#9aa5b5', MELC = '#ff8fd0';
+const LHC = '#7aa8ff', RHC = '#5fe3c2', OKC = '#ffd35c', BADC = '#ff5d6c', OLDC = '#9aa5b5', MELC = '#ff8fd0', INK = '#f1f4f9';
 const KB = { KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16 };
 const PLAY = ['listen', 'practice', 'rhythm', 'tech', 'ear', 'harmo'];
 const GROUPS = [...LV, 'Mes progressions'];
 
 const S0 = { mode: 'major', tonic: 0, prog: 'walk', idx: 0, bpm: 70, beats: 4, arp: false, loop: true, names: true, metro: true, countin: true,
   voicing: 'close', inv: 'auto', lh: 'oct', sol: false, play: 'listen', help: 'all', valid: 'notes', hands: 'both', ahead: true, staff: false, ramp: true, scope: 'full', exo: 'scale', oct: '1', earLen: '1', earMove: true, earInv: true, rndKey: false, weak: true,
-  sound: 'grand', vol: 80, room: 'salon', sus: true, eighths: false, swing: false, rhr: 'hold', echo: false, lat: 0, acc: false, earPool: 'dia', earCad: true };
+  sound: 'grand', vol: 80, glass: 42, room: 'salon', sus: true, eighths: false, swing: false, rhr: 'hold', echo: false, lat: 0, acc: false, earPool: 'dia', earCad: true };
 const S = { ...S0, pv: null, build: false, prevProg: null, reveal: false, lock: false, tried: false, missed: false, fresh: false, nt: null, sub: '', prevPlayed: [], ladder: { good: 0, bad: 0 }, sess: null, ok: 0, err: 0, streak: 0,
   del: null, sdel: false, msg: '', fbk: '', tShown: 0, pedal: false, horig: false, xio: null, melKey: '', hans: [],
   rg: { last: '', tour: null, tot: null }, ear: { Q: [], pos: 0, ans: false, res: [], last: 0, cnt: 0 }, tk: null };
-let R = [], EAR = [], HV = [], MEL = [], hang = 0, lastW = 0, DRAFT = null, CUSTOM = [], STATS = {}, DAYS = {}, MIDIA = null, ADV = null, EV = [], KOCT = 0;
+let R = [], EAR = [], HV = [], MEL = [], lastW = 0, DRAFT = null, CUSTOM = [], STATS = {}, DAYS = {}, MIDIA = null, ADV = null, EV = [], KOCT = 0;
 const MID = new Set(), KBH = new Set(), LATCH = new Set(), TO = new Set(), HITS = new Map(), CARRY = new Set(), KDOWN = new Map();
 const TR = { on: false, iv: null, next: 0, step: 0, ci: 0, count: 0, total: 0, done: false, bus: null, L: [], bpm: 70, ton: 0 };
 const store = {
@@ -265,22 +267,21 @@ function harmoAnswer(d, inn) {
 const RO = 152, RI = 84;
 const P2 = (d, inn) => { const a = (-90 + (d - 1) * 360 / 7) * Math.PI / 180, r = inn ? RI : RO; return [200 + r * Math.cos(a), 200 + r * Math.sin(a)]; };
 const posC = c => P2(c.d, c.f === 'X');
+// Le cadran est construit une seule fois : les accords ne changent que ses classes et ses cibles, ce qui permet les transitions.
+const all = (s, e = document) => [...e.querySelectorAll(s)];
+const sA = new Spring(0, 95, 0.72), sR = new Spring(RO, 120, 0.8), sZ = new Spring(0, 160, 0.6);
+let NODES = [], lineSig = '', lastCur = '', rip = 0;
 function drawRing() {
-  let s = `<circle cx="200" cy="200" r="${RO}" fill="none" stroke="#2a313c" stroke-width="2"/><circle cx="200" cy="200" r="${RI}" fill="none" stroke="#3a2f4d" stroke-width="1.5" stroke-dasharray="3 6"/>`;
-  for (let i = 0; i < 60; i++) {
-    const a = i * 6 * Math.PI / 180, big = i % 5 === 0, r2 = big ? 170 : 163;
-    s += `<line x1="${200 + 156 * Math.sin(a)}" y1="${200 - 156 * Math.cos(a)}" x2="${200 + r2 * Math.sin(a)}" y2="${200 - r2 * Math.cos(a)}" stroke="#2a313c" stroke-width="${big ? 2 : 1}"/>`;
-  }
+  let s = `<circle cx="200" cy="200" r="${RO}" fill="none" stroke="#fff" stroke-opacity=".17" stroke-width="1.6"/><circle cx="200" cy="200" r="${RI}" fill="none" stroke="${COL.X}" stroke-opacity=".35" stroke-width="1.4" stroke-dasharray="2 6" stroke-linecap="round"/>`;
+  for (let i = 0; i < 60; i++) { const b = i % 5 === 0; s += `<line x1="200" y1="${b ? 41 : 44}" x2="200" y2="${b ? 30 : 35}" stroke="#fff" stroke-opacity="${b ? 0.34 : 0.16}" stroke-width="${b ? 1.8 : 1}" stroke-linecap="round" transform="rotate(${i * 6} 200 200)"/>`; }
   $('ring').innerHTML = s;
-}
-function nodeSVG(c, inn, on, u, names) {
-  const [x, y] = P2(c.d, inn), k = COL[c.f], r = inn ? 26 : 34, big = names ? nmc(c) : c.rom, small = names ? c.rom : '', L = big.length;
-  const fs = (inn ? 0.82 : 1) * (L <= 3 ? 17 : L <= 5 ? 15 : L <= 7 ? 12.5 : 11);
-  return `<g class="node" data-d="${c.d}" data-in="${inn ? 1 : 0}" tabindex="0" role="button" aria-label="${esc(big)} ${esc(small)}">` +
-    (on ? `<circle cx="${x}" cy="${y}" r="${r + 8}" fill="${k}" opacity=".6" filter="url(#gl)"/>` : '') +
-    `<circle class="b" cx="${x}" cy="${y}" r="${r}" fill="${on ? k : u ? k + '26' : '#0d1117'}" stroke="${k}" stroke-width="${on ? 0 : u ? 2 : 1}" opacity="${u ? 1 : 0.45}"/>` +
-    `<text x="${x}" y="${y + (small ? 1 : 5)}" text-anchor="middle" font-family="Sora, Inter, sans-serif" font-weight="700" font-size="${fs}" fill="${on ? '#07110d' : u ? '#f4f7fb' : k}" opacity="${u ? 1 : 0.6}">${esc(big)}</text>` +
-    (small ? `<text x="${x}" y="${y + (inn ? 13 : 16)}" text-anchor="middle" font-family="Inter, sans-serif" font-size="${inn ? 9.5 : 11}" fill="${on ? '#07110d' : k}" opacity="${u ? 0.95 : 0.55}">${esc(small)}</text>` : '') + '</g>';
+  let n = '', l = '';
+  for (const inn of [0, 1]) for (let d = 1; d <= 7; d++) {
+    const [x, y] = P2(d, inn), a = `class="${inn ? 'in ' : ''}`, st = `style="left:${x / 4}%;top:${y / 4}%"`;
+    n += `<button type="button" ${a}node off" data-d="${d}" data-in="${inn}" ${st}></button>`; l += `<div ${a}lb off" ${st}><b></b><i></i></div>`;
+  }
+  $('nodes').innerHTML = n; $('labels').innerHTML = l;
+  const lb = $('labels').children; NODES = [...$('nodes').children].map((el, i) => ({ el, lb: lb[i], d: +el.dataset.d, inn: el.dataset.in === '1' }));
 }
 function wctx() {
   if (S.play === 'ear') return { L: EAR, cur: S.ear.pos ? S.ear.Q[S.ear.pos - 1] : null, lines: false, names: S.ear.ans, all: true };
@@ -288,37 +289,69 @@ function wctx() {
   if (S.play === 'harmo') return { L: [], cur: S.hans[S.idx] ? HV[S.idx] : null, lines: false, names: true, all: true };
   return { L: R, cur: view(), lines: true, names: showN(), all: false };
 }
-function drawWheel() {
-  const x = wctx(), v = x.cur, L = x.L, n = L.length, key = c => c.d + (c.f === 'X' ? 'i' : 'o'), used = new Set(L.map(key));
-  let Ls = '';
-  if (x.lines) {
-    const segs = []; for (let i = 0; i < n - 1; i++) segs.push([i, i + 1]); if (S.loop && n > 2) segs.push([n - 1, 0]);
-    for (const [i, j] of segs) {
-      if (key(L[i]) === key(L[j])) continue;
-      const [a, b] = [posC(L[i]), posC(L[j])], k = COL[L[j].f];
-      const cur = !S.pv && j === S.idx && i === (S.idx - 1 + n) % n, done = !S.pv && j < S.idx && j > i;
-      Ls += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${cur || done ? k : '#3a4553'}" stroke-width="${cur ? 4 : done ? 3 : 2}" opacity="${cur ? 1 : done ? 0.55 : 0.8}" stroke-dasharray="${cur || done ? '' : '4 6'}" stroke-linecap="round"/>`;
-    }
+const nodeKey = c => c.d + (c.f === 'X' ? 'i' : 'o');
+// Trajets entre accords, arrêtés au bord des pastilles pour ne pas barrer les noms.
+function drawLines(L) {
+  const n = L.length, segs = [];
+  for (let i = 0; i < n - 1; i++) segs.push([i, i + 1]);
+  if (S.loop && n > 2) segs.push([n - 1, 0]);
+  const sig = L.map(c => nodeKey(c) + c.f).join() + S.loop;
+  if (sig !== lineSig) {
+    lineSig = sig;
+    $('lines').innerHTML = segs.filter(([i, j]) => nodeKey(L[i]) !== nodeKey(L[j])).map(([i, j]) => {
+      const a = posC(L[i]), b = posC(L[j]), D = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / D, uy = (b[1] - a[1]) / D, ra = L[i].f === 'X' ? 31 : 39, rb = L[j].f === 'X' ? 31 : 39;
+      const p = `x1="${a[0] + ux * ra}" y1="${a[1] + uy * ra}" x2="${b[0] - ux * rb}" y2="${b[1] - uy * rb}" stroke-linecap="round"`;
+      return `<line ${p} stroke="#fff" stroke-opacity=".26" stroke-width="1.8" stroke-dasharray="1 7"/><line class="tr" data-i="${i}" data-j="${j}" ${p} stroke="${COL[L[j].f]}" stroke-width="3.4" pathLength="1" stroke-dasharray="1 2"/>`;
+    }).join('');
   }
-  $('lines').innerHTML = Ls;
-  let N = '';
-  for (let d = 1; d <= 7; d++) {
-    const on = !!v && v.d === d && v.f !== 'X', c = on ? v : L.find(q => q.d === d && q.f !== 'X') || defChord(d);
-    N += nodeSVG(c, false, on, x.all || on || used.has(d + 'o'), x.names);
+  for (const t of all('.tr', $('lines'))) {
+    const i = +t.dataset.i, j = +t.dataset.j, cur = !S.pv && j === S.idx && i === (S.idx - 1 + n) % n;
+    t.classList.toggle('cur', cur); t.classList.toggle('done', !cur && !S.pv && j < S.idx && j > i);
   }
-  for (let d = 1; d <= 7; d++) {
-    const on = !!v && v.d === d && v.f === 'X', c = on ? v : L.find(q => q.d === d && q.f === 'X');
-    if (c) N += nodeSVG(c, true, on, true, x.names);
-  }
-  $('nodes').innerHTML = N;
-  const h = $('hand');
-  if (!v) { h.style.opacity = 0; return; }
-  const target = (v.d - 1) * 360 / 7, cur = ((hang % 360) + 360) % 360;
-  hang += ((target - cur) % 360 + 540) % 360 - 180;
-  h.style.opacity = 1; h.style.transform = `rotate(${hang}deg)`;
-  const y2 = v.f === 'X' ? 200 - (RI - 28) : 200 - (RO - 36);
-  h.querySelectorAll('line').forEach(l => { l.setAttribute('stroke', COL[v.f]); l.setAttribute('y2', y2); });
 }
+function drawWheel() {
+  const x = wctx(), v = x.cur, L = x.L, used = new Set(L.map(nodeKey)), at = v && nodeKey(v);
+  drawLines(x.lines ? L : []);
+  for (const { el, lb, d, inn } of NODES) {
+    const k = d + (inn ? 'i' : 'o'), on = k === at, c = on ? v : L.find(q => nodeKey(q) === k) || (inn ? null : defChord(d));
+    for (const e of [el, lb]) { e.classList.toggle('off', !c); if (c) { e.style.setProperty('--h', COL[c.f]); e.classList.toggle('used', x.all || on || used.has(k)); } }
+    lb.classList.toggle('on', on); if (on) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current');
+    if (!c) continue;
+    const big = x.names ? nmc(c) : c.rom, small = x.names ? c.rom : '', b = lb.firstChild, was = b.textContent;
+    el.setAttribute('aria-label', (big + ' ' + small).trim());
+    lb.lastChild.textContent = small;
+    if (was === big) continue;
+    b.textContent = big; lb.style.setProperty('--f', (inn ? 0.84 : 1) * (big.length <= 5 ? 1 : big.length <= 7 ? 0.84 : 0.7));
+    if (was) anim(lb, [{ opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1 }], 420, { delay: d * 22, fill: 'backwards' });
+  }
+  const f = v ? v.f : 'T';
+  for (const e of all('.amb')) e.classList.toggle('on', e.dataset.f === f);
+  $('drop').classList.toggle('off', !v); $('handBox').classList.toggle('off', !v);
+  if (v) {
+    // Au plus court sur le cercle. Après un passage sans accord (Oreille), la bille apparaît directement à sa place.
+    const hid = sZ.to === 0;
+    sA.to += (((v.d - 1) * 360 / 7 - sA.to) % 360 + 540) % 360 - 180; sR.to = v.f === 'X' ? RI : RO; sZ.to = v.f === 'X' ? 0.8 : 1;
+    if (hid) { sA.snap(); sR.snap(); sZ.v = 0.5; }
+    for (const id of ['drop', 'handBox']) $(id).style.setProperty('--c', COL[f]);
+  } else { sZ.to = 0; sZ.snap(); }
+  const cur = v ? [S.play, S.idx, at, S.tonic].join() : '';
+  if (cur && lastCur && cur !== lastCur) { const r = all('.rip')[rip++ % 3]; r.style.setProperty('--h', COL[f]); anim(r, [{ opacity: 0.75, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(2.3)' }], 1500, { easing: 'cubic-bezier(.15,.6,.4,1)' }); }
+  lastCur = cur; wake();
+}
+// Une image : bille de verre étirée par sa vitesse, aiguille, doigts du clavier.
+function paint() {
+  const D = $('drop'), u = $('dial').clientWidth / 400, h = D.offsetWidth / 2, a = (sA.v - 90) * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+  const vt = sA.d * Math.PI / 180 * sR.v, vr = sR.d, st = Math.min(0.34, Math.hypot(vt, vr) / 2100), dir = Math.atan2(vt * cos + vr * sin, vr * cos - vt * sin), z = Math.max(0, sZ.v);
+  D.style.transform = `translate(${(200 + sR.v * cos) * u - h}px,${(200 + sR.v * sin) * u - h}px) rotate(${dir}rad) scale(${z * (1 + st)},${z * (1 - st * 0.6)}) rotate(${-dir}rad)`;
+  $('hand').setAttribute('transform', `rotate(${sA.v} 200 200)`);
+  for (const l of $('hand').children) l.setAttribute('y2', 200 - Math.max(20, sR.v - 45 * z));
+  for (const d of DOTS) {
+    const sp = Math.abs(d.x.d);
+    d.g.setAttribute('transform', `translate(${d.x.v} ${d.y.v - Math.min(30, sp * 0.045)})`); d.g.firstChild.setAttribute('stroke-width', Math.min(3, sp * 0.012));
+  }
+}
+const wake = loop(() => [sA, sR, sZ, ...DOTS.flatMap(d => [d.x, d.y])], paint);
+const pulse = first => anim($('hub'), [{ transform: `scale(${first ? 1.8 : 1.35})` }, { transform: 'scale(1)' }], 380);
 
 // ---------- rendu : panneau ----------
 function moveText(p, v) {
@@ -356,48 +389,84 @@ function drawStaff() {
   el.hidden = !cols;
   if (cols) el.innerHTML = staffSVG({ cols, sig: signature(S.mode, ton()), gap: S.play === 'tech' ? 30 : 62, label: esc(label), col: { ink: '#8d97a7', line: '#3a4553', rh: RHC, lh: LHC } });
 }
+// Nom de l'accord : l'ancien s'efface vers le haut, le nouveau arrive lettre par lettre. Les lecteurs d'écran lisent #nameSr.
+function setName(txt, color) {
+  const el = $('name'); el.style.setProperty('--c', color);
+  const old = el.querySelector('.cur'); if (old && old.dataset.t === txt) return;
+  $('nameSr').textContent = txt; el.style.setProperty('--n', Math.max(3, [...txt].length));
+  all('.old', el).forEach(o => o.remove());
+  const c = document.createElement('span'); c.className = 'cur'; c.dataset.t = txt; c.innerHTML = [...txt].map(x => `<span>${esc(x)}</span>`).join('');
+  if (old) {
+    old.className = 'old';
+    const a = anim(old, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-34%) scale(.94)' }], 240, { fill: 'forwards' });
+    if (a) a.onfinish = () => old.remove(); else old.remove();
+  }
+  el.prepend(c);
+  if (old) [...c.children].forEach((s, i) => anim(s, [{ opacity: 0, transform: 'translateY(46%) scale(.86)' }, { opacity: 1, transform: 'translateY(-5%) scale(1.02)', offset: 0.6 }, { opacity: 1, transform: 'none' }], 460, { delay: 50 + i * 26, fill: 'backwards' }));
+}
+const HTM = new Map();
+function setHTML(id, html) { if (HTM.get(id) === html) return; const had = HTM.has(id); HTM.set(id, html); $(id).innerHTML = html; if (had) rise($(id)); }
+// Étapes de la progression : { t: texte, on, done, c: couleur }. Mises à jour sur place, la pastille glisse de l'une à l'autre.
+let chipSig = '';
+function setChips(L, tag = 'button') {
+  const box = $('chips'), sig = tag + L.length; box.hidden = !L.length;
+  if (sig !== chipSig) {
+    chipSig = sig; all('.chip', box).forEach(e => e.remove());
+    box.insertAdjacentHTML('beforeend', L.map((c, i) => `<${tag} class="chip"${tag === 'button' ? ` data-i="${i}"` : ''}></${tag}>`).join(''));
+  }
+  const cs = all('.chip', box); let on = null;
+  L.forEach((c, i) => {
+    const e = cs[i]; e.classList.toggle('on', !!c.on); e.classList.toggle('done', !!c.done);
+    if (c.on) { on = e; e.setAttribute('aria-current', 'step'); } else e.removeAttribute('aria-current');
+    if (e.textContent !== c.t) { e.textContent = c.t; rise(e, 12, 380, { delay: i * 25, fill: 'backwards' }); }
+  });
+  if (!L.length) return;
+  thumb(box, on).style.setProperty('--c', (L.find(c => c.on) || L[0]).c);
+  if (on) box.scrollTo({ left: on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2, behavior: still() ? 'auto' : 'smooth' });
+}
 const HN = { both: 'deux mains', rh: 'main droite', lh: 'main gauche' };
-const sep = '<span class="sep" aria-hidden="true">›</span>';
 function drawNow() {
   const m = S.play;
   if (m === 'ear') {
     const e = S.ear, a = e.ans, q = e.Q[Math.max(0, e.pos - 1)], many = e.Q.length > 1;
-    $('chips').innerHTML = many ? e.Q.map((c, j) => `<span class="chip${j === e.pos ? ' on' : ''}${j < e.pos ? ' done' : ''}" style="--c:${COL.T}">${j < e.pos ? esc(c.rom) + (e.res[j] ? ' ✓' : ' ✗') : '?'}</span>`).join(sep) : '';
-    $('name').textContent = a ? nmc(q) : '?'; $('name').style.color = a ? COL[q.f] : 'var(--ink)';
-    $('meta').innerHTML = a ? `${q.rom} · <b style="color:${COL[q.f]}">${FNAME[q.f]}</b> · ${esc(q.role)}` : `${many ? `Écoute les ${e.Q.length} accords, puis touche leurs degrés dans l'ordre` : 'Écoute, puis touche le degré sur le cadran'} (${esc(tname(S.tonic))} ${modeLow()}${S.earCad ? ', tonique jouée avant' : ''}).`;
-    $('rows').innerHTML = a ? rowsHTML(q) : `<div><span>Questions</span>${S.earPool === 'dia' ? 'les 7 accords du mode' : 'les accords de la progression'}${S.earMove ? ` · nouvelle tonalité dans ${5 - e.cnt % 5}` : ''}</div>`;
+    setChips(many ? e.Q.map((c, j) => ({ t: j < e.pos ? c.rom + (e.res[j] ? ' ✓' : ' ✗') : '?', on: j === e.pos, done: j < e.pos, c: COL.T })) : [], 'span');
+    setName(a ? nmc(q) : '?', a ? COL[q.f] : INK);
+    setHTML('meta', a ? `${q.rom} · <b style="color:${COL[q.f]}">${FNAME[q.f]}</b> · ${esc(q.role)}` : `${many ? `Écoute les ${e.Q.length} accords, puis touche leurs degrés dans l'ordre` : 'Écoute, puis touche le degré sur le cadran'} (${esc(tname(S.tonic))} ${modeLow()}${S.earCad ? ', tonique jouée avant' : ''}).`);
+    setHTML('rows', a ? rowsHTML(q) : `<div><span>Questions</span>${S.earPool === 'dia' ? 'les 7 accords du mode' : 'les accords de la progression'}${S.earMove ? ` · nouvelle tonalité dans ${5 - e.cnt % 5}` : ''}</div>`);
     return;
   }
   if (m === 'tech') {
     const k = S.tk, st = k.steps[k.i], t = showT(), up = k.i <= k.top, m0 = st.rh ?? st.lh;
-    $('chips').innerHTML = '';
-    $('name').textContent = t ? noOct(nameSp(m0)) : '?'; $('name').style.color = st.rh !== null ? RHC : LHC;
-    $('meta').innerHTML = `${esc(techName())} · ${HN[S.hands]} · note ${k.i + 1} sur ${k.steps.length}, ${up ? 'en montant' : 'en descendant'}`;
-    $('rows').innerHTML = t ? `<div><span>Doigt</span>${[st.rh !== null ? 'droite ' + st.rf : '', st.lh !== null ? 'gauche ' + st.lf : ''].filter(Boolean).join(' · ')}</div><div><span>Suite</span>${k.steps.slice(k.i + 1, k.i + 6).map(x => esc(noOct(nameSp(x.rh ?? x.lh)))).join(' ') || 'fin'}</div>` : '<div>Joue de mémoire, une note après l\'autre.</div>';
+    setChips([]);
+    setName(t ? noOct(nameSp(m0)) : '?', st.rh !== null ? RHC : LHC);
+    setHTML('meta', `${esc(techName())} · ${HN[S.hands]} · note ${k.i + 1} sur ${k.steps.length}, ${up ? 'en montant' : 'en descendant'}`);
+    setHTML('rows', t ? `<div><span>Doigt</span>${[st.rh !== null ? 'droite ' + st.rf : '', st.lh !== null ? 'gauche ' + st.lf : ''].filter(Boolean).join(' · ')}</div><div><span>Suite</span>${k.steps.slice(k.i + 1, k.i + 6).map(x => esc(noOct(nameSp(x.rh ?? x.lh)))).join(' ') || 'fin'}</div>` : '<div>Joue de mémoire, une note après l\'autre.</div>');
     return;
   }
   if (m === 'harmo') {
     const i = S.idx, a = S.hans[i], mn = MEL[i] != null ? labm(MEL[i], R[i]) : '';
-    $('chips').innerHTML = R.map((c, j) => `<button class="chip${j === i ? ' on' : ''}${S.hans[j] ? ' done' : ''}" style="--c:${MELC}" data-i="${j}">${esc(MEL[j] != null ? noOct(labm(MEL[j], R[j])) : '')} · ${S.hans[j] ? esc(nmc(HV[j])) : '?'}</button>`).join(sep);
-    $('name').textContent = a ? nmc(HV[i]) : '?'; $('name').style.color = a ? COL[HV[i].f] : 'var(--ink)';
-    $('meta').innerHTML = `Mélodie : <b style="color:${MELC}">${esc(mn)}</b> · ` + (a ? `${HV[i].rom} · ${FNAME[HV[i].f]}` : 'choisis sur le cadran un accord qui contient cette note');
-    $('rows').innerHTML = a ? rowsHTML(HV[i], i > 0 && S.hans[i - 1] ? HV[i - 1] : null) + `<div><span>Original</span>${esc(nmc(R[i]))} (${R[i].rom})</div>`
-      : '<div>Une note de mélodie appartient à plusieurs accords : chacun lui donne une couleur différente.</div>';
+    setChips(R.map((c, j) => ({ t: (MEL[j] != null ? noOct(labm(MEL[j], R[j])) : '') + ' · ' + (S.hans[j] ? nmc(HV[j]) : '?'), on: j === i, done: !!S.hans[j], c: MELC })));
+    setName(a ? nmc(HV[i]) : '?', a ? COL[HV[i].f] : INK);
+    setHTML('meta', `Mélodie : <b style="color:${MELC}">${esc(mn)}</b> · ` + (a ? `${HV[i].rom} · ${FNAME[HV[i].f]}` : 'choisis sur le cadran un accord qui contient cette note'));
+    setHTML('rows', a ? rowsHTML(HV[i], i > 0 && S.hans[i - 1] ? HV[i - 1] : null) + `<div><span>Original</span>${esc(nmc(R[i]))} (${R[i].rom})</div>`
+      : '<div>Une note de mélodie appartient à plusieurs accords : chacun lui donne une couleur différente.</div>');
     return;
   }
   const v = view(), k = COL[v.f], sn = showN(), st = showT();
-  $('chips').innerHTML = R.map((c, i) => `<button class="chip${i === S.idx && !S.pv ? ' on' : ''}${i < S.idx ? ' done' : ''}" style="--c:${COL[c.f]}" data-i="${i}">${esc(sn ? nmc(c) : c.rom)}${c.len && c.len !== 1 ? (c.len < 1 ? ' ½' : ' ×2') : ''}</button>`).join(sep);
-  $('name').textContent = sn ? nmc(v) : v.rom; $('name').style.color = k;
-  $('meta').innerHTML = (sn ? `${v.rom} · ` : '') + `<b style="color:${k}">${FNAME[v.f]}</b> · ${esc(v.role)}` + (st ? ' · ' + v.tones.map(p => pcn(v, p)).join(' ') : ' · trouve les notes') + (S.pv ? ' · <b>hors progression</b>' : '');
+  setChips(R.map((c, i) => ({ t: (sn ? nmc(c) : c.rom) + (c.len && c.len !== 1 ? (c.len < 1 ? ' ½' : ' ×2') : ''), on: i === S.idx && !S.pv, done: i < S.idx, c: COL[c.f] })));
+  setName(sn ? nmc(v) : v.rom, k);
+  setHTML('meta', (sn ? `${v.rom} · ` : '') + `<b style="color:${k}">${FNAME[v.f]}</b> · ${esc(v.role)}` + (st ? ' · ' + v.tones.map(p => pcn(v, p)).join(' ') : ' · trouve les notes') + (S.pv ? ' · <b>hors progression</b>' : ''));
   const nx = S.ahead ? nextOf() : null;
-  $('rows').innerHTML = st ? rowsHTML(v, prevOf(), nx)
-    : (nx ? `<div><span>Ensuite</span>${nextText(v, nx)}</div>` : '') + `<div>${S.help === 'name' ? 'Trouve les notes et la position sans aide.' : S.help === 'staff' ? 'Lis les notes sur la portée.' : "Trouve l'accord à partir du degré et de la tonalité (" + esc(tname(S.tonic)) + ' ' + modeLow() + ').'}</div>`;
+  setHTML('rows', st ? rowsHTML(v, prevOf(), nx)
+    : (nx ? `<div><span>Ensuite</span>${nextText(v, nx)}</div>` : '') + `<div>${S.help === 'name' ? 'Trouve les notes et la position sans aide.' : S.help === 'staff' ? 'Lis les notes sur la portée.' : "Trouve l'accord à partir du degré et de la tonalité (" + esc(tname(S.tonic)) + ' ' + modeLow() + ').'}</div>`);
 }
 function drawStatus() {
   const fb = $('fb'), m = S.play;
-  if (m === 'listen') { fb.hidden = !S.msg; fb.className = 'toast'; fb.textContent = S.msg; return; }
+  const was = fb.hidden ? 'none' : fb.className;
+  const pop = () => { if (!fb.hidden && fb.className !== was) anim(fb, [{ opacity: was === 'none' ? 0 : 1, transform: 'translateY(6px) scale(.95)' }, { opacity: 1, transform: 'none' }], 420, { easing: EASE }); };
+  if (m === 'listen') { fb.hidden = !S.msg; fb.className = 'toast glass'; fb.textContent = S.msg; pop(); return; }
   const hd = S.hands === 'both' ? '' : ' (' + HN[S.hands] + ')';
-  fb.hidden = false; fb.className = 'toast ' + S.fbk;
+  fb.hidden = false; fb.className = ('toast glass ' + S.fbk).trim();
   let main = S.msg, score = '';
   if (m === 'practice') { const it = R[S.idx]; main = main || 'À toi : joue ' + (showN() ? nmc(it) : it.rom) + hd; score = `Réussis ${S.ok} · Erreurs ${S.err} · Série ${S.streak}`; }
   else if (m === 'rhythm') { const t = S.rg.tot; const w = S.scope === 'full' ? 'le motif complet' : 'chaque accord sur son premier temps'; main = main || (TR.on ? 'Joue ' + w + hd + '.' : `Appuie sur Démarrer : décompte, puis joue ${w}${hd}.`);
@@ -406,6 +475,7 @@ function drawStatus() {
   else if (m === 'ear') { main = main || 'Quel degré entends-tu ?'; score = `Réussis ${S.ok} · Erreurs ${S.err} · Série ${S.streak}`; }
   else { main = main || 'Choisis un accord qui contient la note de mélodie.'; score = `${S.hans.filter(Boolean).length} / ${R.length} accords choisis`; }
   fb.innerHTML = `<div>${esc(main)}</div>${S.sub ? `<div class="score">${esc(S.sub)}</div>` : ''}<div class="score">${esc(score)}</div>`;
+  pop();
 }
 
 // ---------- rendu : clavier ----------
@@ -419,20 +489,49 @@ function pctx() {
   if (S.play === 'harmo') return { v: S.hans[S.idx] ? HV[S.idx] : null, ref: R, show: true, mel: MEL[S.idx], spell: R[S.idx] };
   return { v: view(), nx: S.ahead ? nextOf() : null, ref: R, show: showT() };
 }
+// Touches créées une fois par étendue, puis seulement recolorées ; un point par doigt, qui se déplace d'un accord à l'autre.
+let G = { sig: '', at: {} }, DOTS = [];
+function buildKeys(lo, hi, W, H) {
+  const sig = [lo, hi, W, H, cfg.sol].join(); if (G.sig === sig) return;
+  const wh = []; for (let m = lo; m <= hi; m++) if (!isB(m)) wh.push(m);
+  const ww = W / wh.length, bw = ww * 0.6, bh = H * 0.62, r = Math.min(12, ww * 0.34), at = {}; let a = '', b = '';
+  for (let m = lo; m <= hi; m++) {
+    const k = isB(m), i = wh.indexOf(k ? m - 1 : m), w = k ? bw : ww - 1.4, h = k ? bh : H, x = k ? (i + 1) * ww - bw / 2 : i * ww + 0.7, cx = x + w / 2, box = `x="${x}" y="-6" width="${w}" height="${h + 6}" rx="${k ? 4 : 6}"`;
+    at[m] = { x: cx, y: h - r - (k ? 6 : 9), k };
+    const s = `<rect class="key" data-m="${m}" ${box} fill="url(#${k ? 'kb' : 'kw'})"/>` + (!k && m % 12 === 0 ? `<text class="oct" x="${cx}" y="${H - 9}" font-size="${Math.min(12, ww * 0.38)}">${cfg.sol ? 'Do' + (m / 12 - 2) : 'C' + (m / 12 - 1)}</text>` : '') +
+      `<rect class="lit" data-k="${m}" ${box}/><rect class="nx" x="${x + 2.5}" y="3" width="${w - 5}" height="${h - 6}" rx="4"/><text class="nm" x="${cx}" y="${h - 12}" font-size="${Math.min(13, w * 0.45)}"></text>`;
+    if (k) b += s; else a += s;
+  }
+  const pv = $('piano'); pv.setAttribute('viewBox', `0 0 ${W} ${H}`); pv.style.width = W + 'px';
+  pv.innerHTML = `<defs><linearGradient id="kw" x2="0" y2="1"><stop stop-color="#cfd6e1"/><stop offset=".12" stop-color="#f4f6fa"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="kb" x2="0" y2="1"><stop stop-color="#0b0d12"/><stop offset=".9" stop-color="#232833"/><stop offset="1" stop-color="#12151c"/></linearGradient></defs>${a}${b}<g id="fing"></g>`;
+  G = { sig, at, r, ww, keys: all('.lit', pv).map(lit => ({ m: +lit.dataset.k, lit, nx: lit.nextSibling, nm: lit.nextSibling.nextSibling })) };
+  // Nouvelle étendue : les doigts repartent de la touche où ils étaient, si elle existe encore.
+  DOTS = DOTS.filter(d => d.m !== null && at[d.m]);
+  for (const d of DOTS) { d.x.snap(at[d.m].x); d.y.snap(at[d.m].y); sizeDot(d); $('fing').append(d.g); }
+}
+function sizeDot(d) {
+  const [c, f, n] = d.g.children, r = G.r; c.setAttribute('r', r); f.setAttribute('y', r * 0.42); f.setAttribute('font-size', r * 1.2); n.setAttribute('y', -r - 6); n.setAttribute('font-size', Math.min(13, G.ww * 0.4));
+}
+function newDot(h) {
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'fd'); g.style.opacity = 0;
+  g.innerHTML = `<circle fill="#07090d" stroke="${h === 'lh' ? LHC : RHC}" stroke-width="0"/><text fill="#fff"></text><text fill="#07110d"></text>`;
+  const d = { h, g, m: null, x: new Spring(0, 130, 0.8), y: new Spring(0, 130, 0.8) }; sizeDot(d); $('fing').append(g); DOTS.push(d); return d;
+}
+function putDot(d, m, f, name) {
+  const p = G.at[m]; if (d.m === null) { d.x.snap(p.x); d.y.snap(p.y); }
+  d.m = m; d.x.to = p.x; d.y.to = p.y; d.g.style.opacity = 1; d.g.children[1].textContent = f; d.g.children[2].textContent = name;
+}
 function drawPiano(center) {
   if (!R.length) return;
-  const pv = $('piano'), x = pctx(), v = x.v, H = held(), spell = v || x.spell || R[S.idx];
+  const x = pctx(), v = x.v, H = held(), spell = v || x.spell || R[S.idx];
   const validating = S.play === 'practice' || S.play === 'rhythm', hand = validating ? S.hands : 'both', key = S.valid === 'exact' ? m => m : mod12, need = validating ? (p => new Set([...p.lh, ...p.rh].map(key)))(partOf(R[S.idx], S.hands)) : S.play === 'tech' ? new Set([...x.v.rh, ...x.v.lh].map(mod12)) : null;
   const nx = x.show && x.nx ? partOf(x.nx, hand) : { rh: [], lh: [] }, ghost = new Map([...nx.lh.map(m => [m, LHC]), ...nx.rh.map(m => [m, RHC])]);
   const all = [...x.ref.flatMap(c => [...c.lh, ...c.rh]), ...(v ? [...v.lh, ...v.rh] : []), ...ghost.keys(), ...H, ...(x.mel != null ? [x.mel] : [])];
   let lo = Math.max(21, Math.min(...all) - 3), hi = Math.min(108, Math.max(...all) + 3);
   while (isB(lo)) lo--; while (isB(hi)) hi++;
-  const wh = []; for (let m = lo; m <= hi; m++) if (!isB(m)) wh.push(m);
-  const box = $('pscroll'), bw0 = box.clientWidth || 600, cw = Math.max(620, bw0), ch = Math.max(90, box.clientHeight || 160), Hh = 150, ww = Hh * cw / ch / wh.length, bw = ww * 0.6, bh = Hh * 0.62;
-  lastW = bw0 + 'x' + ch;
-  pv.setAttribute('viewBox', `0 0 ${wh.length * ww} ${Hh}`);
+  const box = $('pscroll'), bw0 = box.clientWidth || 600, H0 = Math.max(90, box.clientHeight || 160), W = Math.max(620, bw0);
+  lastW = bw0 + 'x' + H0; buildKeys(lo, hi, W, H0);
   const st = x.show && !!v, lh = new Map(st ? v.lh.map((m, i) => [m, v.lhf[i]]) : []), rh = new Map(st ? v.rh.map((m, i) => [m, v.rhf[i]]) : []);
-  const r = Math.min(9, ww * 0.36), fz = r * 1.25;
   const good = m => !validating || need.has(key(m)), aside = { lh: hand === 'rh', rh: hand === 'lh' };
   const info = m => {
     if (H.has(m)) return { c: S.play === 'tech' ? (x.soft && [...x.soft].some(y => mod12(y) === mod12(m)) ? OKC : BADC) : good(m) ? OKC : CARRY.has(m) ? OLDC : BADC, f: lh.get(m) || rh.get(m) };
@@ -441,32 +540,28 @@ function drawPiano(center) {
     if (rh.has(m)) return { c: aside.rh ? (isB(m) ? '#1f4a40' : '#cdeee5') : RHC, f: aside.rh ? 0 : rh.get(m) };
     return null;
   };
-  const fing = (cx, y, f) => `<circle cx="${cx}" cy="${y}" r="${r}" fill="#07090d" pointer-events="none"/><text x="${cx}" y="${y + fz * 0.36}" text-anchor="middle" font-family="Inter, sans-serif" font-size="${fz}" font-weight="700" fill="#fff" pointer-events="none">${f}</text>`;
-  const nm = (cx, y, m, sz) => S.names ? `<text x="${cx}" y="${y}" text-anchor="middle" font-family="Inter, sans-serif" font-size="${sz}" font-weight="700" fill="#07110d" pointer-events="none">${esc(noOct(labm(m, spell)))}</text>` : '';
+  const name = m => (S.names ? noOct(labm(m, spell)) : '');
+  // Une note tenue garde son doigt immobile ; les autres prennent le doigt libre suivant, du grave à l'aigu.
+  const dotted = new Set();
+  for (const [h, map] of [['lh', lh], ['rh', rh]]) {
+    const want = [...map].filter(([m, f]) => f && !aside[h]), free = new Set(DOTS.filter(d => d.h === h)), todo = [];
+    for (const [m, f] of want) { dotted.add(m); const d = [...free].find(q => q.m === m); if (d) { free.delete(d); putDot(d, m, f, name(m)); } else todo.push([m, f]); }
+    const idle = [...free].sort((a, b) => (a.m ?? 999) - (b.m ?? 999));
+    for (const [m, f] of todo) putDot(idle.shift() || newDot(h), m, f, name(m));
+    for (const d of idle) { d.m = null; d.g.style.opacity = 0; }
+  }
   // Accord suivant : contour pointillé sur les touches à préparer, contour plein sur celles à garder.
-  const nextMark = (m, xx, w, h) => { const c = ghost.get(m); if (!c) return ''; const keep = lh.has(m) || rh.has(m); return `<rect x="${xx + 2.2}" y="2" width="${w - 4.4}" height="${h - 4.4}" rx="2" fill="none" stroke="${keep ? '#07110d' : isB(m) ? c : c === LHC ? '#2f62c4' : '#12876a'}" stroke-width="1.6"${keep ? '' : ' stroke-dasharray="4 3"'} pointer-events="none"/>`; };
-  let s = '';
-  wh.forEach((m, i) => {
-    const xx = i * ww, o = info(m), cx = xx + ww / 2;
-    s += `<rect data-m="${m}" x="${xx + 0.6}" y="0" width="${ww - 1.2}" height="${Hh}" rx="3" fill="${o ? o.c : '#f1f4f8'}"/>` + nextMark(m, xx + 0.6, ww - 1.2, Hh);
-    if (o) s += nm(cx, Hh - r * 2 - 10, m, Math.min(11, ww * 0.42)) + (o.f ? fing(cx, Hh - r - 5, o.f) : '');
-    else if (m % 12 === 0) s += `<text x="${cx}" y="${Hh - 7}" text-anchor="middle" font-family="Inter, sans-serif" font-size="${Math.min(10, ww * 0.38)}" fill="#8d97a7" pointer-events="none">${cfg.sol ? 'Do' + (m / 12 - 2) : 'C' + (m / 12 - 1)}</text>`;
-  });
-  for (let m = lo; m <= hi; m++) {
-    if (!isB(m)) continue;
-    const i = wh.indexOf(m - 1); if (i < 0) continue;
-    const xx = (i + 1) * ww - bw / 2, o = info(m), cx = xx + bw / 2;
-    s += `<rect data-m="${m}" x="${xx}" y="0" width="${bw}" height="${bh}" rx="2" fill="${o ? o.c : '#151820'}"/>` + nextMark(m, xx, bw, bh);
-    if (o) s += nm(cx, bh - r * 2 - 8, m, Math.min(9, bw * 0.5)) + (o.f ? fing(cx, bh - r - 4, o.f) : '');
+  for (const { m, lit, nx: mark, nm } of G.keys) {
+    const o = info(m), c = ghost.get(m), keep = lh.has(m) || rh.has(m);
+    if (o) lit.style.fill = o.c; lit.style.opacity = o ? 1 : 0;
+    if (c) { mark.setAttribute('stroke', keep ? '#07110d' : isB(m) ? c : c === LHC ? '#2f62c4' : '#12876a'); mark.setAttribute('stroke-dasharray', keep ? 'none' : '4 4'); }
+    mark.style.opacity = c ? 1 : 0; nm.textContent = o && !dotted.has(m) ? name(m) : '';
   }
-  pv.innerHTML = s;
   if (center) {
-    const sc = $('pscroll'), act = [...(v ? [...v.lh, ...v.rh] : []), ...(x.mel != null ? [x.mel] : [])];
-    if (act.length && sc.scrollWidth > sc.clientWidth + 2) {
-      const k2 = wh.length * ww, xs = act.map(m => { const i = wh.indexOf(isB(m) ? m - 1 : m); return (i + (isB(m) ? 1 : 0.5)) * ww * cw / k2; });
-      sc.scrollLeft = (Math.min(...xs) + Math.max(...xs)) / 2 - sc.clientWidth / 2;
-    }
+    const act = [...(v ? [...v.lh, ...v.rh] : []), ...(x.mel != null ? [x.mel] : [])].map(m => G.at[m].x);
+    if (act.length && box.scrollWidth > box.clientWidth + 2) box.scrollTo({ left: (Math.min(...act) + Math.max(...act)) / 2 - box.clientWidth / 2, behavior: still() ? 'auto' : 'smooth' });
   }
+  wake();
 }
 
 // ---------- rendu : progression, création, import / export ----------
@@ -513,9 +608,13 @@ function importJSON(txt) {
   saveCustom();
   return n ? `${n} progression${n > 1 ? 's' : ''} importée${n > 1 ? 's' : ''}.` : 'Aucune progression valide dans ce fichier.';
 }
+// Groupes de boutons : la pastille glisse vers le choix actif.
+const slide = (id, instant) => thumb($(id), $(id).querySelector('[aria-pressed=true],[aria-selected=true]'), instant);
 function fillSelects() {
   $('mode').innerHTML = Object.entries(MODES).map(([k, m]) => `<option value="${k}"${k === S.mode ? ' selected' : ''}>${m.nm}</option>`).join('');
-  $('ton').innerHTML = [...Array(12).keys()].map(pc => `<option value="${pc}"${pc === S.tonic ? ' selected' : ''}>${esc(tname(pc))} ${modeLow()}</option>`).join('');
+  if (!$('ton').querySelector('button')) $('ton').innerHTML = [...Array(12).keys()].map(pc => `<button type="button" data-t="${pc}"></button>`).join('');
+  all('button', $('ton')).forEach((b, pc) => { b.textContent = tname(pc); b.setAttribute('aria-pressed', pc === S.tonic); });
+  slide('ton');
   const ps = allP().filter(p => p.mode === S.mode);
   $('prog').innerHTML = (S.prog === '__draft' ? '<option value="__draft" selected>Brouillon en cours</option>' : '') + GROUPS.map(l => {
     const g = ps.filter(p => p.lv === l);
@@ -667,6 +766,7 @@ function tick(t, spb) {
   if (other('lh')) for (const [s, notes, len] of hits(lhHits(it, steps, VO()))) if (s === k) notes.forEach(m => AU.tone(m, t, len2(len, 0.95), LHV, TR.bus, S.sound));
   if (S.play === 'harmo' && k === 0 && MEL[i] != null) AU.tone(MEL[i], t, len2(steps, 0.95), 0.2, TR.bus, S.sound);
   if (S.metro && k % 2 === 0) AU.click(t, k === 0, TR.bus);
+  if (k % 2 === 0) at(t, () => pulse(k === 0));
   TR.step++;
   if (TR.step >= steps) {
     TR.step = 0; TR.first = false;
@@ -829,8 +929,9 @@ function setPlayMode(m) {
 }
 function updateButtons() {
   const m = S.play, pl = playing();
-  document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
-  $('play').textContent = { listen: pl ? 'Pause' : 'Lecture', practice: "Écouter l'accord", rhythm: pl ? 'Arrêter' : 'Démarrer', tech: S.tk?.bus ? 'Arrêter' : 'Écouter', ear: 'Réécouter', harmo: pl && !S.horig ? 'Arrêter' : 'Écouter ton harmonisation' }[m];
+  document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)); slide('modes');
+  $('ico').style.d = $('ico').getAttribute(pl || (m === 'tech' && S.tk?.bus) ? 'data-stop' : 'data-go');
+  $('playT').textContent = { listen: pl ? 'Pause' : 'Lecture', practice: "Écouter l'accord", rhythm: pl ? 'Arrêter' : 'Démarrer', tech: S.tk?.bus ? 'Arrêter' : 'Écouter', ear: 'Réécouter', harmo: pl && !S.horig ? 'Arrêter' : 'Écouter ton harmonisation' }[m];
   $('play').disabled = m === 'harmo' && !pl && S.hans.some(x => !x);
   $('again').textContent = m === 'ear' ? 'Question suivante' : m === 'harmo' ? 'Rejouer la note' : 'Réécouter';
   $('again').hidden = ['rhythm', 'practice', 'tech'].includes(m);
@@ -902,7 +1003,7 @@ function sane(src) {
   for (const k of Object.keys(S0)) {
     const v = src[k]; if (typeof v !== typeof S0[k] || (typeof v === 'number' && !Number.isFinite(v))) continue;
     const e = CT[k] === 's' || k === 'beats' ? $(k) : null; if (e && ![...e.options].some(x => x.value === String(v))) continue;
-    o[k] = k === 'bpm' ? Math.min(180, Math.max(40, Math.round(v))) : k === 'lat' ? Math.min(150, Math.max(-150, v)) : k === 'vol' ? Math.min(100, Math.max(0, Math.round(v))) : v;
+    o[k] = k === 'bpm' ? Math.min(180, Math.max(40, Math.round(v))) : k === 'lat' ? Math.min(150, Math.max(-150, v)) : k === 'vol' ? Math.min(100, Math.max(0, Math.round(v))) : k === 'glass' ? Math.min(90, Math.max(10, Math.round(v))) : v;
   }
   if (!CO.isMode(o.mode)) delete o.mode;
   if (!(Number.isInteger(o.tonic) && o.tonic >= 0 && o.tonic < 12)) delete o.tonic;
@@ -952,7 +1053,7 @@ function showIntro(i) {
 function closeIntro() { $('intro').hidden = true; store.set('cadran.intro', 1); }
 
 // ---------- contrôles ----------
-const CT = { bpm: 'n', beats: 'n', lat: 'n', vol: 'n', sus: 'c', metro: 'c', countin: 'c', arp: 'c', loop: 'c', eighths: 'c', swing: 'c', names: 'c', rndKey: 'c', weak: 'c', acc: 'c', earCad: 'c', echo: 'c', ahead: 'c', staff: 'c', ramp: 'c', earMove: 'c', earInv: 'c',
+const CT = { bpm: 'n', beats: 'n', lat: 'n', vol: 'n', glass: 'n', sus: 'c', metro: 'c', countin: 'c', arp: 'c', loop: 'c', eighths: 'c', swing: 'c', names: 'c', rndKey: 'c', weak: 'c', acc: 'c', earCad: 'c', echo: 'c', ahead: 'c', staff: 'c', ramp: 'c', earMove: 'c', earInv: 'c',
   rhr: 's', sound: 's', room: 's', voicing: 's', inv: 's', lh: 's', help: 's', earPool: 's', earLen: 's', valid: 's', hands: 's', scope: 's', exo: 's', oct: 's', sol: 'b' };
 const readCtl = k => { const e = $(k), t = CT[k]; return t === 'c' ? e.checked : t === 'n' ? +e.value : t === 'b' ? e.value === '1' : e.value; };
 function writeCtl(k) {
@@ -961,6 +1062,7 @@ function writeCtl(k) {
   if (k === 'bpm') $('bpmv').textContent = v;
   if (k === 'lat') $('latv').textContent = v;
   if (k === 'vol') { $('volv').textContent = v; AU.setVolume(v); }
+  if (k === 'glass') { $('glassv').textContent = v; document.documentElement.style.setProperty('--tint', v / 100); document.documentElement.style.setProperty('--ptint', Math.min(0.92, v / 100 + 0.2)); }
   if (k === 'room') AU.setRoom(v);
   if (k === 'sound') { AU.load(v); drawSound(); }
 }
@@ -973,7 +1075,7 @@ const syncControls = () => Object.keys(CT).forEach(writeCtl);
 function onCtl(k) {
   if (k === 'bpm') { $('bpmv').textContent = S.bpm; S.ladder = { good: 0, bad: 0 }; drawSum(); drawStatus(); }
   if (k === 'lat') $('latv').textContent = S.lat;
-  if (['vol', 'room', 'sound'].includes(k)) writeCtl(k);
+  if (['vol', 'room', 'sound', 'glass'].includes(k)) writeCtl(k);
   if (k === 'sound' || k === 'room') AU.ready(S.sound).then(() => { if (!playing() && S.play === 'listen') playItem(view()); });
   if (['voicing', 'inv', 'lh'].includes(k)) { rebuild(false); render(true); if (playing()) tStart(false); else if (S.play === 'listen') playItem(view()); }
   if (k === 'sol') { cfg.sol = S.sol; renderAll(); }
@@ -992,7 +1094,7 @@ $('sessBtn').addEventListener('click', startSession);
 $('sessN').addEventListener('click', nextBlock);
 $('sessX').addEventListener('click', endSession);
 $('mode').addEventListener('change', e => { S.mode = e.target.value; if (S.build) { S.build = false; DRAFT = null; } S.prog = firstOf(S.mode).id; S.del = null; tStop(); rebuild(true); renderAll(); if (S.play === 'ear') earPlay(); });
-$('ton').addEventListener('change', e => { S.tonic = +e.target.value; rebuild(false); renderAll(); if (playing()) tStart(false); else if (S.play === 'ear') earPlay(); });
+$('ton').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; S.tonic = +b.dataset.t; rebuild(false); renderAll(); if (playing()) tStart(false); else if (S.play === 'ear') earPlay(); });
 $('rnd').addEventListener('click', () => { S.tonic = pickTonic(); rebuild(false); renderAll(); if (playing()) tStart(false); else if (S.play === 'listen') playItem(view()); else if (S.play === 'ear') earPlay(); else if (S.play === 'harmo') playMel(); });
 $('prog').addEventListener('change', e => { if (e.target.value === '__draft') return; if (S.build) { S.build = false; DRAFT = null; } S.prog = e.target.value; S.mode = getProg().mode; S.del = null; tStop(); rebuild(true); renderAll(); });
 $('preset').addEventListener('change', e => { applyPreset(e.target.value); e.target.value = ''; });
@@ -1032,7 +1134,6 @@ $('stats').addEventListener('click', e => {
 $('stats').addEventListener('change', e => { if (e.target.id === 'sImp' && e.target.files[0]) e.target.files[0].text().then(t => { const m = importAll(t); renderAll(); $('sMsg').textContent = m; }); });
 $('chips').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) goto(+b.dataset.i); });
 $('nodes').addEventListener('click', e => { const g = e.target.closest('[data-d]'); if (g) pickNode(+g.dataset.d, g.dataset.in === '1'); });
-$('nodes').addEventListener('keydown', e => { const g = e.target.closest('[data-d]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); pickNode(+g.dataset.d, g.dataset.in === '1'); } });
 $('piano').addEventListener('pointerdown', e => {
   const r = e.target.closest('[data-m]'); if (!r) return;
   const m = +r.dataset.m; keyOn('p' + e.pointerId, m);
@@ -1081,26 +1182,50 @@ const pianoRO = new ResizeObserver(() => { const b = $('pscroll'); if (b.clientW
 pianoRO.observe($('pscroll'));
 
 // ---------- panneau déroulant ----------
+const drawerOpen = () => $('drawer').classList.contains('open');
+// Le panneau se déplie depuis le bouton des réglages (sur téléphone, il monte du bas : voir app.css).
+function setDrawer(on) {
+  const d = $('drawer'), b = $('menuBtn');
+  d.style.setProperty('--ci', `0 0 ${d.offsetHeight - b.offsetHeight}px ${d.offsetWidth - b.offsetWidth}px`); d.getBoundingClientRect();
+  d.classList.toggle('open', on); d.inert = !on; b.classList.toggle('gone', on); b.setAttribute('aria-expanded', on);
+}
 function openDrawer(tab) {
-  const d = $('drawer'); d.hidden = false; $('menuBtn').setAttribute('aria-expanded', 'true');
   if (tab) selectTab(tab);
+  if (drawerOpen()) return;
+  setDrawer(true); ['tabs', 'modes', 'ton'].forEach(id => slide(id, true)); $('dclose').focus({ preventScroll: true });
 }
-function closeDrawer() { $('drawer').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); }
+function closeDrawer() { if (drawerOpen()) setDrawer(false); }
 function selectTab(t) {
-  document.querySelectorAll('.dtabs [role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
-  document.querySelectorAll('.dpane').forEach(p => { p.hidden = p.dataset.pane !== t; });
+  const tabs = all('#tabs [role=tab]'), i = tabs.findIndex(b => b.getAttribute('aria-selected') === 'true'), j = tabs.findIndex(b => b.dataset.tab === t);
+  tabs.forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t)); slide('tabs');
+  all('.dpane').forEach(p => { p.hidden = p.dataset.pane !== t; if (!p.hidden && i !== j) anim(p, [{ opacity: 0, transform: `translateX(${j > i ? 46 : -46}px)` }, { opacity: 1, transform: 'none' }], 420); });
+  if (i !== j) $('dbody').scrollTop = 0;
   if (t === 'stats') drawStats();
+  if (t === 'set') ['modes', 'ton'].forEach(id => slide(id, true));
 }
-$('menuBtn').addEventListener('click', () => $('drawer').hidden ? openDrawer() : closeDrawer());
+$('menuBtn').addEventListener('click', () => (drawerOpen() ? closeDrawer() : openDrawer()));
 $('sum').addEventListener('click', () => openDrawer('set'));
-$('dclose').addEventListener('click', closeDrawer);
-document.querySelector('.dtabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) selectTab(b.dataset.tab); });
+$('dclose').addEventListener('click', e => { closeDrawer(); if (!e.detail) $('menuBtn').focus(); });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) selectTab(b.dataset.tab); });
+// La barre de lecture et le clavier restent utilisables panneau ouvert : on entend tout de suite l'effet d'un réglage.
 document.addEventListener('pointerdown', e => {
-  if ($('drawer').hidden || S.build || !$('intro').hidden) return;
-  if (e.target.closest('#drawer,#menuBtn,#sum')) return;
+  if (!drawerOpen() || S.build || !$('intro').hidden) return;
+  if (e.target.closest('#drawer,#menuBtn,#sum,.dock,#pianoBox')) return;
   closeDrawer();
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('drawer').hidden && $('intro').hidden) { closeDrawer(); $('menuBtn').focus(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawerOpen() && $('intro').hidden) { closeDrawer(); $('menuBtn').focus(); } });
+
+// ---------- verre et mesures ----------
+const EASE = globalThis.CSS?.supports?.('transition-timing-function', 'linear(0, 1)') ? springEase(0.62, 11) : 'ease-out';
+document.documentElement.style.setProperty('--spring', EASE);
+refract($('drop'), { bezel: 22, amp: 26, blur: 0.6, sat: 1.4 });
+refract(document.querySelector('.dock'), { bezel: 20, amp: 30, blur: 5 });
+refract($('menuBtn'), { bezel: 15, amp: 22, blur: 4 });
+refract($('drawer'), { bezel: 30, amp: 46, blur: 13, dim: 0.8 });
+// Les pastilles et la bille sont placées en pixels : à refaire quand la taille change ou que les polices arrivent.
+const remeasure = () => { ['tabs', 'modes', 'ton'].forEach(id => slide(id, true)); if (!$('chips').hidden) thumb($('chips'), $('chips').querySelector('.on'), true); wake(); };
+const sizeRO = new ResizeObserver(remeasure); for (const id of ['dial', 'drawer', 'chips']) sizeRO.observe($(id));
+document.fonts?.ready.then(remeasure);
 
 
 // ---------- démarrage ----------
