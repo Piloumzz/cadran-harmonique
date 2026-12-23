@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { Spring, springEase } from '../js/motion.js';
 import { lensMap } from '../js/glass.js';
+import { FIFTHS, turnTo, tap } from '../js/menu.js';
 
 test('ressort : atteint sa cible en moins de 2 s, à 60 comme à 25 images par seconde', () => {
   for (const [k, z] of [[95, 0.72], [120, 0.8], [130, 0.8], [160, 0.6]]) for (const dt of [1 / 60, 0.04]) {
@@ -42,4 +43,17 @@ test('versions : styles et modules chargés par index.html portent tous le numé
   assert.ok(html.includes('css/app.css?v=dev') && html.includes('js/app.js?v=dev'));
   const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
   for (const f of readdirSync(new URL('../js/', import.meta.url))) if (f !== 'app.js') assert.equal(map[`./js/${f}`], `./js/${f}?v=dev`);
+});
+
+test('cycle des quintes : 12 tonalités, voisines à une quinte, perle au plus court', () => {
+  assert.equal(new Set(FIFTHS).size, 12);
+  FIFTHS.forEach((pc, i) => assert.equal((pc + 7) % 12, FIFTHS[(i + 1) % 12]));
+  assert.equal(turnTo(0, 5), -1); assert.equal(turnTo(11, 0), 12); assert.equal(turnTo(3, FIFTHS[3]), 3);
+});
+
+test('tempo tapé : trois frappes au moins, bornes, et remise à zéro après une pause', () => {
+  let t = tap([], 0); assert.equal(t.bpm, null); t = tap(t.times, 500); assert.equal(t.bpm, null);
+  t = tap(t.times, 1000); assert.equal(t.bpm, 120);
+  t = tap(t.times, 5000); assert.equal(t.bpm, null); assert.equal(t.times.length, 1);
+  assert.equal(tap([0, 100], 200).bpm, 180); assert.equal(tap([0, 1900], 3800).bpm, 40);
 });

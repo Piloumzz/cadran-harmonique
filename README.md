@@ -19,6 +19,7 @@ Application web pour apprendre les progressions d'accords au piano : un cadran f
 - **Rythmes** : main gauche en octave, quinte, basse/quinte, arpège ou stride, en noires ou en croches. Main droite tenue, en charleston ou en pompe.
 - **Son** : deux vrais pianos enregistrés, à queue (Yamaha C5) et droit (Kawai), avec deux nuances par note, plus un piano électrique. Pédale automatique : chaque accord tient jusqu'à l'attaque du suivant, sans trou ni brouillard. Volume et acoustique (studio, salon, salle de concert) réglables.
 - **Hors ligne** : après la deuxième ouverture, l'application et le piano utilisé fonctionnent sans connexion. Elle peut s'installer comme une application.
+- **Réglages toujours visibles** : la barre en haut à droite affiche le mode de travail, la tonalité, la progression et le tempo ; un clic ouvre le panneau concerné. Les tonalités suivent le cycle des quintes, et le tempo peut être tapé.
 - **Interface en verre** : une bille glisse d'un accord à l'autre sur le cadran, chaque doigt se déplace sur le clavier et une note tenue ne bouge pas. Opacité du verre réglable. Les animations s'arrêtent si le système demande de les réduire ; la déformation du bord n'existe que dans Chrome et Edge, ailleurs le verre est simplement flouté.
 - **Saisie** : clavier MIDI (navigateur compatible Web MIDI, comme Chrome ou Edge), clavier d'ordinateur AZERTY (W et X changent d'octave), ou clic sur les touches. Une note sonne tant que la touche est tenue. La pédale de sustain prolonge le son mais ne compte pas pour la validation, et la vélocité est utilisée si tu fais sonner tes notes MIDI.
 - **Suivi** : accords justes du premier coup et temps de réaction par tonalité, notes communes tenues, précision rythmique et meilleur tempo propre, degrés reconnus à l'oreille, courbe sur 30 jours. Les résultats récents comptent, pas les anciens. Le tirage au hasard peut favoriser les tonalités faibles. Tout reste dans le navigateur ; un fichier permet de sauvegarder et de restaurer.
@@ -66,6 +67,7 @@ js/judge.js         validation des notes, legato, rythme
 js/coach.js         statistiques, tempo automatique, séance guidée
 js/technique.js     gammes, arpèges, armures
 js/staff.js         dessin de la portée
+js/menu.js          barre des réglages, panneau volant, cycle des quintes, tempo tapé
 js/motion.js        ressorts, transitions, pastilles glissantes
 js/glass.js         déformation du bord des panneaux en verre (Chromium)
 js/app.js           interface, modes de travail, transport, MIDI, statistiques

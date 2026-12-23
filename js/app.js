@@ -9,6 +9,7 @@ import { EXOS, buildRun, signature, staffPos } from './technique.js';
 import { staffSVG } from './staff.js';
 import { Spring, loop, springEase, anim, rise, thumb, still } from './motion.js';
 import { refract } from './glass.js';
+import { initMenu, FIFTHS, turnTo, tap } from './menu.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -610,16 +611,15 @@ function importJSON(txt) {
 }
 // Groupes de boutons : la pastille glisse vers le choix actif.
 const slide = (id, instant) => thumb($(id), $(id).querySelector('[aria-pressed=true],[aria-selected=true]'), instant);
+let KTURN = 0;
 function fillSelects() {
-  $('mode').innerHTML = Object.entries(MODES).map(([k, m]) => `<option value="${k}"${k === S.mode ? ' selected' : ''}>${m.nm}</option>`).join('');
-  if (!$('ton').querySelector('button')) $('ton').innerHTML = [...Array(12).keys()].map(pc => `<button type="button" data-t="${pc}"></button>`).join('');
-  all('button', $('ton')).forEach((b, pc) => { b.textContent = tname(pc); b.setAttribute('aria-pressed', pc === S.tonic); });
-  slide('ton');
-  const ps = allP().filter(p => p.mode === S.mode);
-  $('prog').innerHTML = (S.prog === '__draft' ? '<option value="__draft" selected>Brouillon en cours</option>' : '') + GROUPS.map(l => {
-    const g = ps.filter(p => p.lv === l);
-    return g.length ? `<optgroup label="${l}">` + g.map(p => `<option value="${esc(p.id)}"${p.id === S.prog ? ' selected' : ''}>${esc(p.nm)}</option>`).join('') + '</optgroup>' : '';
-  }).join('');
+  if (!$('mode').querySelector('button')) $('mode').innerHTML = Object.entries(MODES).map(([k, m]) => `<button type="button" data-v="${k}">${m.nm}</button>`).join('');
+  all('button', $('mode')).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.mode)); slide('mode');
+  const T = $('ton');
+  if (!T.querySelector('button')) T.insertAdjacentHTML('beforeend', FIFTHS.map((pc, i) => `<button type="button" data-t="${pc}" style="left:${50 + 40 * Math.sin(i * Math.PI / 6)}%;top:${50 - 40 * Math.cos(i * Math.PI / 6)}%"></button>`).join(''));
+  all('button', T).forEach(b => { b.textContent = tname(+b.dataset.t); b.setAttribute('aria-pressed', +b.dataset.t === S.tonic); });
+  T.querySelector('.mid b').textContent = tname(S.tonic); T.querySelector('.mid span').textContent = modeLow();
+  KTURN = turnTo(KTURN, S.tonic); T.querySelector('.bead').style.transform = `rotate(${KTURN * 30}deg)`;
   $('preset').innerHTML = '<option value="">Choisir…</option>' + PRESETS.map(p => `<option value="${p.id}">${esc(p.nm)}</option>`).join('');
 }
 
@@ -674,7 +674,7 @@ function importAll(txt) {
   return `Progrès restaurés : ${Object.keys(STATS).length} cases, ${Object.keys(DAYS).length} jours.`;
 }
 const PLAYNM = { listen: 'Écouter', practice: 'Jouer', rhythm: 'En rythme', tech: 'Technique', ear: 'Oreille', harmo: 'Harmoniser' };
-function drawSum() { $('sum').innerHTML = `<b>${esc(tname(S.tonic))} ${modeLow()}</b> · ${esc(S.play === 'tech' ? EXOS[S.exo] : getProg().nm)} · ${PLAYNM[S.play]}`; }
+const drawSum = () => MENU.label({ work: PLAYNM[S.play], key: `${tname(S.tonic)} ${modeLow()}`, prog: S.play === 'tech' ? EXOS[S.exo] : S.build ? 'Création' : getProg().nm, tempo: '♩ ' + S.bpm });
 function render(center = true) { drawWheel(); drawNow(); drawPiano(center); drawStatus(); drawSum(); drawStaff(); drawSess(); saveSet(); }
 function renderAll() { fillSelects(); drawAbout(); render(true); drawStats(); $('buildHint').hidden = !S.build; updateButtons(); }
 
@@ -930,6 +930,7 @@ function setPlayMode(m) {
 function updateButtons() {
   const m = S.play, pl = playing();
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)); slide('modes');
+  document.querySelector('#isle [data-s=work] svg').innerHTML = $('modes').querySelector(`[data-m=${m}] svg`).innerHTML;
   $('ico').style.d = $('ico').getAttribute(pl || (m === 'tech' && S.tk?.bus) ? 'data-stop' : 'data-go');
   $('playT').textContent = { listen: pl ? 'Pause' : 'Lecture', practice: "Écouter l'accord", rhythm: pl ? 'Arrêter' : 'Démarrer', tech: S.tk?.bus ? 'Arrêter' : 'Écouter', ear: 'Réécouter', harmo: pl && !S.horig ? 'Arrêter' : 'Écouter ton harmonisation' }[m];
   $('play').disabled = m === 'harmo' && !pl && S.hans.some(x => !x);
@@ -1018,7 +1019,7 @@ function startSession() {
   const plan = CO.planSession({ stats: STATS, days: DAYS, progs: allP(), levels: LV, mode: S.mode, tonic: S.tonic, now: Date.now() });
   S.sess = { plan, i: -1, left: 0, n: 0, ok: 0, saved: S.sess ? S.sess.saved : settings() };
   clearInterval(SI); SI = setInterval(() => { if (!S.sess || document.hidden || S.sess.left <= 0) return; S.sess.left--; drawSess(); }, 1000);
-  closeDrawer(); nextBlock();
+  MENU.close(); nextBlock();
 }
 function nextBlock() {
   const x = S.sess; x.i++;
@@ -1041,7 +1042,7 @@ function drawSess() {
 const INTRO = [
   ['Le cadran', "Les sept degrés de la tonalité sont placés comme sur une horloge. L'aiguille suit la progression, les couleurs donnent la fonction (repos, départ, tension), et les accords hors gamme sont sur l'anneau intérieur."],
   ['Le clavier', "Bleu : main gauche, vert : main droite, chiffres : doigts. Les contours pointillés annoncent l'accord suivant. La ligne « Mouvement » montre les notes qui restent et celles qui bougent : c'est le cœur de l'enchaînement."],
-  ['Six façons de travailler', "Écouter pour découvrir, Jouer pour valider au clavier (MIDI, ordinateur ou clic), En rythme sur le métronome, Technique pour les gammes et arpèges, Oreille pour reconnaître les degrés, Harmoniser pour mettre des accords sous une mélodie. Pas d'idée ? Lance la séance guidée de 15 minutes. Tout se règle dans le menu « Réglages » en haut à droite, qui se replie quand tu as fini."]
+  ['Six façons de travailler', "Écouter pour découvrir, Jouer pour valider au clavier (MIDI, ordinateur ou clic), En rythme sur le métronome, Technique pour les gammes et arpèges, Oreille pour reconnaître les degrés, Harmoniser pour mettre des accords sous une mélodie. Pas d'idée ? Lance la séance guidée de 15 minutes. La barre en haut à droite affiche tes réglages : touche-en un pour le changer."]
 ];
 let introI = 0;
 function showIntro(i) {
@@ -1055,10 +1056,19 @@ function closeIntro() { $('intro').hidden = true; store.set('cadran.intro', 1); 
 // ---------- contrôles ----------
 const CT = { bpm: 'n', beats: 'n', lat: 'n', vol: 'n', glass: 'n', sus: 'c', metro: 'c', countin: 'c', arp: 'c', loop: 'c', eighths: 'c', swing: 'c', names: 'c', rndKey: 'c', weak: 'c', acc: 'c', earCad: 'c', echo: 'c', ahead: 'c', staff: 'c', ramp: 'c', earMove: 'c', earInv: 'c',
   rhr: 's', sound: 's', room: 's', voicing: 's', inv: 's', lh: 's', help: 's', earPool: 's', earLen: 's', valid: 's', hands: 's', scope: 's', exo: 's', oct: 's', sol: 'b' };
+// Listes courtes montrées en boutons. La vraie liste reste dans la page : c'est elle qui porte la valeur.
+const SEGS = {};
+for (const k of ['beats', 'sol', 'oct']) {
+  const s = $(k), b = document.createElement('div'), o = [...s.options]; b.className = 'seg sm'; b.setAttribute('role', 'group'); b.setAttribute('aria-label', s.parentNode.firstChild.textContent.trim());
+  b.innerHTML = o.map(x => `<button type="button" data-v="${x.value}">${x.textContent}</button>`).join(''); s.hidden = true; s.after(b);
+  b.addEventListener('click', e => { const x = e.target.closest('button'); if (!x) return; e.preventDefault(); s.value = x.dataset.v; s.dispatchEvent(new Event('change')); });
+  SEGS[k] = instant => { all('button', b).forEach(x => x.setAttribute('aria-pressed', x.dataset.v === s.value)); thumb(b, b.querySelector('[aria-pressed=true]'), instant === true); };
+}
 const readCtl = k => { const e = $(k), t = CT[k]; return t === 'c' ? e.checked : t === 'n' ? +e.value : t === 'b' ? e.value === '1' : e.value; };
 function writeCtl(k) {
   const e = $(k), t = CT[k], v = S[k];
   if (t === 'c') e.checked = !!v; else if (t === 'b') e.value = v ? '1' : '0'; else e.value = String(v);
+  SEGS[k]?.();
   if (k === 'bpm') $('bpmv').textContent = v;
   if (k === 'lat') $('latv').textContent = v;
   if (k === 'vol') { $('volv').textContent = v; AU.setVolume(v); }
@@ -1073,6 +1083,7 @@ function drawSound() {
 AU.watch(drawSound);
 const syncControls = () => Object.keys(CT).forEach(writeCtl);
 function onCtl(k) {
+  SEGS[k]?.();
   if (k === 'bpm') { $('bpmv').textContent = S.bpm; S.ladder = { good: 0, bad: 0 }; drawSum(); drawStatus(); }
   if (k === 'lat') $('latv').textContent = S.lat;
   if (['vol', 'room', 'sound', 'glass'].includes(k)) writeCtl(k);
@@ -1090,13 +1101,17 @@ function onCtl(k) {
 }
 for (const k of Object.keys(CT)) $(k).addEventListener(CT[k] === 'n' && k !== 'beats' ? 'input' : 'change', () => { S[k] = readCtl(k); onCtl(k); });
 
+const nudge = v => { S.bpm = Math.min(180, Math.max(40, v)); writeCtl('bpm'); onCtl('bpm'); };
+$('slower').addEventListener('click', () => nudge(S.bpm - 2));
+$('faster').addEventListener('click', () => nudge(S.bpm + 2));
+let TAPS = [];
+$('tap').addEventListener('click', e => { const t = tap(TAPS, e.timeStamp); TAPS = t.times; if (t.bpm) nudge(t.bpm); });
 $('sessBtn').addEventListener('click', startSession);
 $('sessN').addEventListener('click', nextBlock);
 $('sessX').addEventListener('click', endSession);
-$('mode').addEventListener('change', e => { S.mode = e.target.value; if (S.build) { S.build = false; DRAFT = null; } S.prog = firstOf(S.mode).id; S.del = null; tStop(); rebuild(true); renderAll(); if (S.play === 'ear') earPlay(); });
+$('mode').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b || b.dataset.v === S.mode) return; S.mode = b.dataset.v; if (S.build) { S.build = false; DRAFT = null; } S.prog = firstOf(S.mode).id; S.del = null; tStop(); rebuild(true); renderAll(); if (S.play === 'ear') earPlay(); });
 $('ton').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; S.tonic = +b.dataset.t; rebuild(false); renderAll(); if (playing()) tStart(false); else if (S.play === 'ear') earPlay(); });
 $('rnd').addEventListener('click', () => { S.tonic = pickTonic(); rebuild(false); renderAll(); if (playing()) tStart(false); else if (S.play === 'listen') playItem(view()); else if (S.play === 'ear') earPlay(); else if (S.play === 'harmo') playMel(); });
-$('prog').addEventListener('change', e => { if (e.target.value === '__draft') return; if (S.build) { S.build = false; DRAFT = null; } S.prog = e.target.value; S.mode = getProg().mode; S.del = null; tStop(); rebuild(true); renderAll(); });
 $('preset').addEventListener('change', e => { applyPreset(e.target.value); e.target.value = ''; });
 $('modes').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { setPlayMode(b.dataset.m); drawStats(); if (S.play === 'ear') earPlay(); else if (S.play === 'harmo') playMel(); } });
 $('about').addEventListener('click', async e => {
@@ -1181,51 +1196,29 @@ window.addEventListener('blur', () => { keysOff(); if (KBH.size) { KBH.forEach(m
 const pianoRO = new ResizeObserver(() => { const b = $('pscroll'); if (b.clientWidth + 'x' + Math.max(90, b.clientHeight) !== lastW) drawPiano(true); });
 pianoRO.observe($('pscroll'));
 
-// ---------- panneau déroulant ----------
-const drawerOpen = () => $('drawer').classList.contains('open');
-// Le panneau se déplie depuis le bouton des réglages (sur téléphone, il monte du bas : voir app.css).
-function setDrawer(on) {
-  const d = $('drawer'), b = $('menuBtn');
-  d.style.setProperty('--ci', `0 0 ${d.offsetHeight - b.offsetHeight}px ${d.offsetWidth - b.offsetWidth}px`); d.getBoundingClientRect();
-  d.classList.toggle('open', on); d.inert = !on; b.classList.toggle('gone', on); b.setAttribute('aria-expanded', on);
-}
-function openDrawer(tab) {
-  if (tab) selectTab(tab);
-  if (drawerOpen()) return;
-  setDrawer(true); ['tabs', 'modes', 'ton'].forEach(id => slide(id, true)); $('dclose').focus({ preventScroll: true });
-}
-function closeDrawer() { if (drawerOpen()) setDrawer(false); }
-function selectTab(t) {
-  const tabs = all('#tabs [role=tab]'), i = tabs.findIndex(b => b.getAttribute('aria-selected') === 'true'), j = tabs.findIndex(b => b.dataset.tab === t);
-  tabs.forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t)); slide('tabs');
-  all('.dpane').forEach(p => { p.hidden = p.dataset.pane !== t; if (!p.hidden && i !== j) anim(p, [{ opacity: 0, transform: `translateX(${j > i ? 46 : -46}px)` }, { opacity: 1, transform: 'none' }], 420); });
-  if (i !== j) $('dbody').scrollTop = 0;
-  if (t === 'stats') drawStats();
-  if (t === 'set') ['modes', 'ton'].forEach(id => slide(id, true));
-}
-$('menuBtn').addEventListener('click', () => (drawerOpen() ? closeDrawer() : openDrawer()));
-$('sum').addEventListener('click', () => openDrawer('set'));
-$('dclose').addEventListener('click', e => { closeDrawer(); if (!e.detail) $('menuBtn').focus(); });
-$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) selectTab(b.dataset.tab); });
-// La barre de lecture et le clavier restent utilisables panneau ouvert : on entend tout de suite l'effet d'un réglage.
-document.addEventListener('pointerdown', e => {
-  if (!drawerOpen() || S.build || !$('intro').hidden) return;
-  if (e.target.closest('#drawer,#menuBtn,#sum,.dock,#pianoBox')) return;
-  closeDrawer();
+// ---------- menu ----------
+const paneSegs = () => { ['modes', 'mode'].forEach(id => slide(id, true)); Object.values(SEGS).forEach(f => f(true)); };
+const MENU = initMenu({
+  bar: $('isle'), box: $('drawer'), dial: $('dial'), stage: document.querySelector('.stage'),
+  // En création, un clic sur le cadran ajoute un accord : le panneau reste ouvert.
+  stay: why => !$('intro').hidden || (why !== 'esc' && S.build),
+  onOpen: k => {
+    paneSegs(); if (k === 'stats') drawStats();
+    if (k === 'prog' && !S.build) { const o = $('plist').querySelector('.on'), b = document.querySelector('.dbody'); if (o) requestAnimationFrame(() => { if (o.offsetParent) b.scrollTop = Math.max(0, o.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - b.clientHeight / 2); }); }
+  }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawerOpen() && $('intro').hidden) { closeDrawer(); $('menuBtn').focus(); } });
 
 // ---------- verre et mesures ----------
 const EASE = globalThis.CSS?.supports?.('transition-timing-function', 'linear(0, 1)') ? springEase(0.62, 11) : 'ease-out';
 document.documentElement.style.setProperty('--spring', EASE);
 refract($('drop'), { bezel: 22, amp: 26, blur: 0.6, sat: 1.4 });
 refract(document.querySelector('.dock'), { bezel: 20, amp: 30, blur: 5 });
-refract($('menuBtn'), { bezel: 15, amp: 22, blur: 4 });
+refract($('isle'), { bezel: 18, amp: 26, blur: 5 });
 refract($('drawer'), { bezel: 30, amp: 46, blur: 13, dim: 0.8 });
 // Les pastilles et la bille sont placées en pixels : à refaire quand la taille change ou que les polices arrivent.
-const remeasure = () => { ['tabs', 'modes', 'ton'].forEach(id => slide(id, true)); if (!$('chips').hidden) thumb($('chips'), $('chips').querySelector('.on'), true); wake(); };
+const remeasure = () => { paneSegs(); if (!$('chips').hidden) thumb($('chips'), $('chips').querySelector('.on'), true); wake(); };
 const sizeRO = new ResizeObserver(remeasure); for (const id of ['dial', 'drawer', 'chips']) sizeRO.observe($(id));
-document.fonts?.ready.then(remeasure);
+document.fonts?.ready.then(() => { remeasure(); MENU.refresh(); });
 
 
 // ---------- démarrage ----------
