@@ -29,6 +29,8 @@ jobs:
       artifact: ${{ steps.nom.outputs.artifact }}
     steps:
       - uses: actions/checkout@v4
+      # Même version pour la page, les styles et les modules : le navigateur ne peut plus mélanger deux déploiements.
+      - run: sed -i "s/?v=dev/?v=${GITHUB_SHA::10}/g" index.html
       # Un nom par tentative : « Re-run all jobs » ne crée pas de doublon.
       - id: nom
         run: echo "artifact=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
