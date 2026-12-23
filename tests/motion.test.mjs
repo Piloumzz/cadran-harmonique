@@ -36,3 +36,10 @@ test('hors ligne : tous les modules sont dans la liste de sw.js', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   for (const f of readdirSync(new URL('../js/', import.meta.url))) assert.ok(sw.includes(`'${f.replace(/\.js$/, '')}'`), f);
 });
+
+test('versions : styles et modules chargés par index.html portent tous le numéro de version', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('css/app.css?v=dev') && html.includes('js/app.js?v=dev'));
+  const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+  for (const f of readdirSync(new URL('../js/', import.meta.url))) if (f !== 'app.js') assert.equal(map[`./js/${f}`], `./js/${f}?v=dev`);
+});
